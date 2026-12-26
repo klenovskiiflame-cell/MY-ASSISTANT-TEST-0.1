@@ -90,6 +90,7 @@ idf.py build
 - partitions/partitions.csv — таблица разделов Flash.
 - sdkconfig.defaults — настройки ESP-IDF по умолчанию.
 - scripts/FLASH_INSTRUCTIONS_RU.md — инструкции по прошивке.
+- docs/BOARD_PINMAP.md — сверенная карта GPIO и PCA9557 для LCKFB ESP32-S3.
 - docs/ — техническая спецификация, дорожная карта и заметки по анализу бинарника.
 
 ## Следующий этап
