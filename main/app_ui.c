@@ -231,7 +231,9 @@ esp_err_t app_ui_init(void)
     lv_obj_add_event_cb(talk_button, talk_button_event, LV_EVENT_PRESS_LOST, NULL);
     lv_obj_t *talk_label = lv_label_create(talk_button);
     lv_label_set_text(talk_label, "TALK");
-    lv_obj_center(talk_label);\n\n    lv_obj_t *footer = lv_label_create(screen);
+    lv_obj_center(talk_label);
+
+    lv_obj_t *footer = lv_label_create(screen);
     lv_label_set_text(footer, "XIAOZHI AI  |  HOLD TALK");
     lv_obj_set_style_text_color(footer, lv_color_hex(0x9CA3AF), LV_PART_MAIN);
     lv_obj_align(footer, LV_ALIGN_BOTTOM_MID, 0, -8);
