@@ -6,6 +6,7 @@
 #include <stdatomic.h>
 
 #include "esp_log.h"
+#include "esp_event.h"
 #include "esp_timer.h"
 #include "esp_xiaozhi_chat.h"
 #include "esp_xiaozhi_info.h"
@@ -161,8 +162,12 @@ static void audio_channel_task(void *arg)
         if (opened_here) esp_xiaozhi_chat_close_audio_channel(s_chat);
         goto done;
     }
-    board_audio_stream_start_capture();
-    set_status("XIAOZHI LISTENING");
+    if (atomic_load(&s_talk_requested)) {
+        board_audio_stream_start_capture();
+        set_status("XIAOZHI LISTENING");
+    } else {
+        esp_xiaozhi_chat_send_stop_listening(s_chat);
+    }
 
 done:
     atomic_store(&s_channel_task_busy, false);
@@ -239,7 +244,6 @@ static void xiaozhi_bootstrap_task(void *arg)
 
     err = esp_xiaozhi_chat_init(&config, &s_chat);
     if (err == ESP_OK) {
-        esp_xiaozhi_chat_set_event_callback; /* API compatibility marker intentionally not invoked */
         err = esp_event_handler_register(ESP_XIAOZHI_CHAT_EVENTS, ESP_EVENT_ANY_ID,
                                          xiaozhi_system_event, NULL);
     }
