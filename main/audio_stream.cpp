@@ -280,7 +280,7 @@ extern "C" esp_err_t board_audio_stream_init(void)
         const i2s_std_config_t tx_cfg = {
             .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(AUDIO_BOARD_RATE),
             .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(
-                I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO),
+                I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
             .gpio_cfg = {
                 .mclk = GPIO_NUM_38, .bclk = GPIO_NUM_14, .ws = GPIO_NUM_13,
                 .dout = GPIO_NUM_45, .din = I2S_GPIO_UNUSED,
