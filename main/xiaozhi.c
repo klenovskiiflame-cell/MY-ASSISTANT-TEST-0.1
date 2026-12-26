@@ -290,40 +290,72 @@ static void xiaozhi_bootstrap_task(void *arg)
         return;
     }
 
-    if (info.has_activation_challenge) {
-        ESP_LOGE(TAG, "Server requires signed activation challenge; no board signing key is configured");
+    if (info.has_activation_challenge && info.has_serial_number) {
+        ESP_LOGE(TAG, "Server requires a serial-number HMAC signing key; this board has no configured secure signing provider");
         set_status("XIAOZHI ACTIVATION NEEDS DEVICE KEY");
         esp_xiaozhi_chat_free_info(&info);
         vTaskDelete(NULL);
         return;
     }
 
-    if (info.has_activation_code) {
-        char status[96];
-        snprintf(status, sizeof(status), "ACTIVATE XIAOZHI CODE: %s",
-                 info.activation_code ? info.activation_code : "CHECK LOG");
-        set_status(status);
-        ESP_LOGI(TAG, "Enter the displayed activation code in the Xiaozhi account portal.");
+    if (info.has_activation_code || info.has_activation_challenge) {
+        if (info.has_activation_code) {
+            char status[96];
+            snprintf(status, sizeof(status), "ACTIVATE XIAOZHI CODE: %s",
+                     info.activation_code ? info.activation_code : "CHECK LCD");
+            set_status(status);
+            ESP_LOGI(TAG, "Enter the displayed activation code in the Xiaozhi account portal.");
+        } else {
+            set_status("XIAOZHI WAITING FOR ACTIVATION");
+        }
+
         const int timeout_ms = info.activation_timeout_ms > 0 ? info.activation_timeout_ms : 600000;
         const int64_t deadline = esp_timer_get_time() + (int64_t)timeout_ms * 1000;
-        do {
-            err = esp_xiaozhi_chat_activate(&info, NULL);
-            if (err == ESP_OK) break;
-            if (err != ESP_ERR_TIMEOUT) {
-                ESP_LOGE(TAG, "Xiaozhi activation failed: %s", esp_err_to_name(err));
-                set_status("XIAOZHI ACTIVATION FAILED");
-                esp_xiaozhi_chat_free_info(&info);
-                vTaskDelete(NULL);
-                return;
+        bool activated = false;
+        while (esp_timer_get_time() < deadline && board_network_is_connected()) {
+            if (info.has_activation_challenge) {
+                err = esp_xiaozhi_chat_activate(&info, NULL);
+                if (err == ESP_OK) {
+                    activated = true;
+                    break;
+                }
+                if (err != ESP_ERR_TIMEOUT) {
+                    ESP_LOGE(TAG, "Xiaozhi challenge activation failed: %s", esp_err_to_name(err));
+                    break;
+                }
             }
-            vTaskDelay(pdMS_TO_TICKS(3000));
-        } while (esp_timer_get_time() < deadline && board_network_is_connected());
 
-        if (err != ESP_OK) {
+            vTaskDelay(pdMS_TO_TICKS(3000));
+            esp_xiaozhi_chat_free_info(&info);
+            memset(&info, 0, sizeof(info));
+            err = esp_xiaozhi_chat_get_info(&info);
+            if (err == ESP_OK && !info.has_activation_code && !info.has_activation_challenge) {
+                activated = true;
+                break;
+            }
+            if (err != ESP_OK) {
+                ESP_LOGW(TAG, "Xiaozhi activation polling failed: %s", esp_err_to_name(err));
+                esp_xiaozhi_chat_free_info(&info);
+                memset(&info, 0, sizeof(info));
+            }
+        }
+
+        if (!activated) {
             set_status("XIAOZHI ACTIVATION TIMED OUT");
             esp_xiaozhi_chat_free_info(&info);
             vTaskDelete(NULL);
             return;
+        }
+        if (info.has_activation_code || info.has_activation_challenge) {
+            esp_xiaozhi_chat_free_info(&info);
+            memset(&info, 0, sizeof(info));
+            err = esp_xiaozhi_chat_get_info(&info);
+            if (err != ESP_OK) {
+                set_status("XIAOZHI CONFIG REFRESH FAILED");
+                esp_xiaozhi_chat_free_info(&info);
+                vTaskDelete(NULL);
+                return;
+            }
         }
     }
 
