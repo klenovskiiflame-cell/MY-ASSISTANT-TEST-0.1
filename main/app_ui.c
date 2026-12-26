@@ -164,7 +164,7 @@ esp_err_t app_ui_init(void)
     lv_obj_align(s_camera_feedback, LV_ALIGN_CENTER, 0, 118);
 
     lv_obj_t *camera_button = lv_btn_create(screen);
-    lv_obj_set_size(camera_button, 170, 34);
+    lv_obj_set_size(camera_button, 145, 34);
     lv_obj_align(camera_button, LV_ALIGN_CENTER, -82, 158);
     lv_obj_add_event_cb(camera_button, camera_button_event, LV_EVENT_CLICKED, NULL);
     lv_obj_t *camera_button_label = lv_label_create(camera_button);
