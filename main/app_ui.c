@@ -31,11 +31,11 @@ static void network_status_timer(lv_timer_t *timer)
     if (s_status_label == NULL) return;
     char status[256];
     if (board_network_is_connected()) {
-        snprintf(status, sizeof(status), "DISPLAY   ST7789 / LVGL\nTOUCH      FT6336 input\nNETWORK  connected\nAI             endpoint not configured\nSD             mounted / see UART");
+        snprintf(status, sizeof(status), "DISPLAY   ST7789 / LVGL\nTOUCH      FT6336 input\nNETWORK  connected\nAI             %s\nSD             mounted / see UART", s_ai_status);
     } else if (board_network_is_provisioning()) {
-        snprintf(status, sizeof(status), "DISPLAY   ST7789 / LVGL\nTOUCH      FT6336 input\nNETWORK  secure BLE setup\nDEVICE    %s\nPAIR CODE %s\nAI             offline", board_network_get_service_name(), board_network_get_pop());
+        snprintf(status, sizeof(status), "DISPLAY   ST7789 / LVGL\nTOUCH      FT6336 input\nNETWORK  secure BLE setup\nDEVICE    %s\nPAIR CODE %s\nAI             %s", board_network_get_service_name(), board_network_get_pop(), s_ai_status);
     } else {
-        snprintf(status, sizeof(status), "DISPLAY   ST7789 / LVGL\nTOUCH      FT6336 input\nNETWORK  connecting / unavailable\nAI             offline\nSD             mounted / see UART");
+        snprintf(status, sizeof(status), "DISPLAY   ST7789 / LVGL\nTOUCH      FT6336 input\nNETWORK  connecting / unavailable\nAI             %s\nSD             mounted / see UART", s_ai_status);
     }
     lv_label_set_text(s_status_label, status);
 }
@@ -223,7 +223,15 @@ esp_err_t app_ui_init(void)
     lv_label_set_text(speaker_button_label, "BEEP");
     lv_obj_center(speaker_button_label);
 
-    lv_obj_t *talk_button = lv_btn_create(screen);\n    lv_obj_set_size(talk_button, 72, 34);\n    lv_obj_align(talk_button, LV_ALIGN_CENTER, 120, 158);\n    lv_obj_add_event_cb(talk_button, talk_button_event, LV_EVENT_PRESSED, NULL);\n    lv_obj_add_event_cb(talk_button, talk_button_event, LV_EVENT_RELEASED, NULL);\n    lv_obj_add_event_cb(talk_button, talk_button_event, LV_EVENT_PRESS_LOST, NULL);\n    lv_obj_t *talk_label = lv_label_create(talk_button);\n    lv_label_set_text(talk_label, "TALK");\n    lv_obj_center(talk_label);\n\n    lv_obj_t *footer = lv_label_create(screen);
+    lv_obj_t *talk_button = lv_btn_create(screen);
+    lv_obj_set_size(talk_button, 72, 34);
+    lv_obj_align(talk_button, LV_ALIGN_CENTER, 120, 158);
+    lv_obj_add_event_cb(talk_button, talk_button_event, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(talk_button, talk_button_event, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(talk_button, talk_button_event, LV_EVENT_PRESS_LOST, NULL);
+    lv_obj_t *talk_label = lv_label_create(talk_button);
+    lv_label_set_text(talk_label, "TALK");
+    lv_obj_center(talk_label);\n\n    lv_obj_t *footer = lv_label_create(screen);
     lv_label_set_text(footer, "XIAOZHI AI  |  HOLD TALK");
     lv_obj_set_style_text_color(footer, lv_color_hex(0x9CA3AF), LV_PART_MAIN);
     lv_obj_align(footer, LV_ALIGN_BOTTOM_MID, 0, -8);
