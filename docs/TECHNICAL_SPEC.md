@@ -19,7 +19,7 @@
 
 ### Не фиксировать до проверки схемы
 
-Точные GPIO камеры DVP, LCD SPI/control, I2S/BCLK/WS/DIN/DOUT, touch controller model/address, expander address and interrupt/reset lines. Firmware v2.6.1 binary includes ST7789, FT5x06 driver, ES7210/ES8311, camera and LichuangDevBoard code, но бинарные строки сами по себе не доказывают точную разводку каждого сигнала.
+Точные GPIO камеры DVP и линии I2S/BCLK/WS/DIN/DOUT требуют проверки по схеме. Контроллер touch — FT6336, адрес I2C 0x38; INT не подключён, RESET общий с LCD. Точная конфигурация аудиокодеков также требует сверки со схемой. Firmware v2.6.1 binary includes ST7789, FT5x06 driver, ES7210/ES8311, camera and LichuangDevBoard code, но бинарные строки сами по себе не доказывают точную разводку каждого сигнала.
 
 ## 3. Функциональные требования
 
