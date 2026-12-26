@@ -6,8 +6,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "driver/i2c.h"
-#include "driver/gpio.h"
+#include "driver/i2c_master.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_camera.h"
@@ -18,42 +17,51 @@
 #include "display.h"
 
 static const char *TAG = "BOARD_CAMERA";
-static bool s_camera_i2c_ready;
+static i2c_master_bus_handle_t s_camera_bus;
 
 static esp_err_t camera_sccb_bus_start(void)
 {
-    if (s_camera_i2c_ready) return ESP_OK;
-    const i2c_config_t cfg = {
-        .mode = I2C_MODE_MASTER,
-        .sda_io_num = GPIO_NUM_1,
-        .scl_io_num = GPIO_NUM_2,
-        .sda_pullup_en = GPIO_PULLUP_ENABLE,
-        .scl_pullup_en = GPIO_PULLUP_ENABLE,
-        .master.clk_speed = 100000,
+    if (s_camera_bus != NULL) return ESP_OK;
+    const i2c_master_bus_config_t cfg = {
+        .i2c_port = I2C_NUM_1, .sda_io_num = GPIO_NUM_1, .scl_io_num = GPIO_NUM_2,
+        .clk_source = I2C_CLK_SRC_DEFAULT, .glitch_ignore_cnt = 7,
+        .flags.enable_internal_pullup = true,
     };
-    esp_err_t err = i2c_param_config(I2C_NUM_1, &cfg);
-    if (err != ESP_OK) return err;
-    err = i2c_driver_install(I2C_NUM_1, I2C_MODE_MASTER, 0, 0, 0);
-    if (err == ESP_OK) s_camera_i2c_ready = true;
+    return i2c_new_master_bus(&cfg, &s_camera_bus);
+}
+
+static esp_err_t camera_set_power(bool enabled)
+{
+    if (s_camera_bus == NULL) return ESP_ERR_INVALID_STATE;
+    const i2c_device_config_t cfg = {
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = 0x19, .scl_speed_hz = 100000,
+    };
+    i2c_master_dev_handle_t dev = NULL;
+    esp_err_t err = i2c_master_bus_add_device(s_camera_bus, &cfg, &dev);
+    const uint8_t output[] = {0x01, enabled ? 0x00 : 0x04};
+    if (err == ESP_OK) err = i2c_master_transmit(dev, output, sizeof(output), 1000);
+    if (dev != NULL) {
+        esp_err_t cleanup = i2c_master_bus_rm_device(dev);
+        if (err == ESP_OK) err = cleanup;
+    }
     return err;
 }
 
 static void camera_sccb_bus_stop(void)
 {
-    if (s_camera_i2c_ready) {
-        i2c_driver_delete(I2C_NUM_1);
-        s_camera_i2c_ready = false;
+    if (s_camera_bus != NULL) {
+        i2c_del_master_bus(s_camera_bus);
+        s_camera_bus = NULL;
     }
 }
 
 static esp_err_t camera_capture_init(void)
 {
-    esp_err_t err = board_display_set_camera_power(true);
+    esp_err_t err = camera_sccb_bus_start();
     if (err != ESP_OK) return err;
+    err = camera_set_power(true);
+    if (err != ESP_OK) goto fail_bus;
     vTaskDelay(pdMS_TO_TICKS(100));
-
-    err = camera_sccb_bus_start();
-    if (err != ESP_OK) goto fail_power;
 
     const camera_config_t cfg = {
         .pin_pwdn = -1, .pin_reset = -1,
@@ -91,9 +99,8 @@ static esp_err_t camera_capture_init(void)
     return ESP_OK;
 
 fail_bus:
+    camera_set_power(false);
     camera_sccb_bus_stop();
-fail_power:
-    board_display_set_camera_power(false);
     return err;
 }
 
@@ -155,10 +162,10 @@ esp_err_t board_camera_capture_to_sd(void)
 
 cleanup:
     esp_camera_deinit();
-    camera_sccb_bus_stop();
     {
-        esp_err_t power_err = board_display_set_camera_power(false);
+        esp_err_t power_err = camera_set_power(false);
         if (err == ESP_OK && power_err != ESP_OK) err = power_err;
     }
+    camera_sccb_bus_stop();
     return err;
 }
