@@ -1,6 +1,6 @@
 # LCKFB SZPI ESP32-S3 — проверенная карта подключений
 
-Источник: официальная документация LCKFB «立创·实战派 ESP32-S3», главы 1 и 9, включая пример инициализации LCD/PCA9557/FT6336. [Глава LVGL и touch](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/lvgl.html). Сверено 26.12.2026.
+Источник: официальная документация LCKFB «立创·实战派 ESP32-S3»: [LVGL/touch](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/lvgl.html), [камера GC0308](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/camera.html), [аудиовход ES7210](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/audio-input-es7210.html), [аудиовыход ES8311](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/audio-output-es8311.html). Сверено 27.12.2026.
 
 ## MCU и память
 - Модуль: ESP32-S3-WROOM-1-N16R8; Flash 16 MB; Octal PSRAM 8 MB.
@@ -20,8 +20,8 @@ PCA9557 — 0x19; FT6336 — 0x38; QMI8658 — 0x6A. Модель FT6336 пря�
 ### Touch FT6336
 - I2C address: 0x38, shared SDA GPIO1 / SCL GPIO2.
 - Официальный пример LCKFB использует драйвер `esp_lcd_touch_ft5x06`; touch INT не подключён (`GPIO_NUM_NC`), RESET общий с LCD и отдельно не переключается.
-- Для ориентации, согласованной с LCD, в примере заданы `x_max=240`, `y_max=320`, `swap_xy=true`, `mirror_x=true`, `mirror_y=false`.
-- Текущий firmware этап выполняет только read-only чтение регистров ID и touch frame, без записи конфигурации, reset или interrupt. Сырые координаты требуют проверки на реальном экране.
+- В официальном примере LCKFB заданы `x_max=BSP_LCD_V_RES` (320), `y_max=BSP_LCD_H_RES` (240), `swap_xy=true`, `mirror_x=true`, `mirror_y=false`. После swap логическая область касания соответствует экрану 320×240.
+- Реализация проекта читает ID и touch frame только на чтение; собственный LVGL callback переставляет raw X/Y, зеркалит итоговую X-координату и использует одну точку. Записи конфигурации и переключения RESET/INT нет. Ориентация требует проверки на физическом экране.
 
 ## LCD ST7789, 320×240
 | Сигнал | GPIO / значение |
@@ -54,10 +54,36 @@ PCA9557 — 0x19; FT6336 — 0x38; QMI8658 — 0x6A. Модель FT6336 пря�
 
 Автоматическое форматирование SD запрещено.
 
-## Камера и аудио
-Камера GC0308 использует DVP. Точные DVP GPIO, XCLK, PCLK, VSYNC, HREF и data lines не добавлять в firmware до проверки схемы/официального BSP для той же аппаратной ревизии.
+## Камера GC0308 (DVP)
 
-I2S MCLK/BCLK/WS/DIN/DOUT также не назначать по догадке. PA_EN остаётся выключенным до полноценного аудиодрайвера.
+По официальному примеру LCKFB для SZPI ESP32-S3:
+| Сигнал | GPIO |
+|---|---:|
+| XCLK | 5 |
+| D0..D7 | 16, 18, 8, 17, 15, 6, 4, 9 |
+| VSYNC | 3 |
+| HREF | 46 |
+| PCLK | 7 |
+| SCCB SDA / SCL | общая I2C GPIO1 / GPIO2 |
+| PWDN | PCA9557 IO2 |
+| RESET | не подключён (-1) |
+
+GPIO46 одновременно является strap pin ESP32-S3; он занят сигналом HREF в примере LCKFB. Не подключать к нему внешнюю нагрузку и не менять его начальный уровень без проверки схемы/загрузки. PCA9557 IO2 держать в HIGH (standby) до отдельного camera bring-up; LOW выводит камеру из power-down. Не включать камеру автоматически при старте.
+
+## Аудио ES7210 / ES8311
+
+По официальным примерам LCKFB:
+| Сигнал | GPIO |
+|---|---:|
+| I2S MCLK | 38 |
+| I2S BCLK | 14 |
+| I2S WS / LRCLK | 13 |
+| ES7210 TDM data input | 12 |
+| ES8311 data output | 45 |
+| I2C SDA / SCL | общая I2C GPIO1 / GPIO2 |
+| Усилитель PA_EN | PCA9557 IO1 |
+
+ES7210 использует TDM receive; ES8311 — standard I2S transmit. PA_EN должен оставаться LOW до отдельной проверки кодека и контролируемого теста динамика. Не запускать playback автоматически.
 
 ## Безопасность при разработке
 - Не менять GPIO назначения по догадке.
