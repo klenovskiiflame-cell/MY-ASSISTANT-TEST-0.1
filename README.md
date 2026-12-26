@@ -14,13 +14,14 @@
 - [x] Драйверный этап ST7789 добавлен в исходники: PCA9557, SPI3 и тестовые цветовые полосы.
 - [x] Успешная GitHub Actions сборка версии с дисплеем (run №15; build, merged BIN и artifact прошли).
 - [ ] Проверка экрана и I2C на физической плате.
-- [x] Добавлена безопасная диагностика FT6336: чтение ID и опрос координат без записи конфигурации (ожидает проверки на плате).
+- [x] Добавлена безопасная диагностика FT6336: чтение ID и опрос координат без записи конфигурации.
+- [x] FT6336 подключён к LVGL pointer input через read-only callback; CI run №25 успешно, физическая проверка координат ещё нужна.
 - [ ] Камера GC0308, аудио ES7210/ES8311, IMU.
 - [ ] Wi-Fi provisioning и защищённое подключение к облачному AI.
 - [x] Добавлен стартовый экран состояния на LVGL 8.3 (CI и проверка на плате ожидаются).
 - [ ] Локальная память, vision и OTA.
 
-Сборка с дисплейным тестом подтверждена: [run №15](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52005227136). CI для Pull Request включён и проверен: [run №16](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52005329030). Проверка сборки не равна проверке на физическом устройстве.
+Сборка с дисплейным тестом подтверждена: [run №15](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52005227136). CI для Pull Request включён и проверен: [run №16](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52005329030). LVGL touch input собрался успешно в [run №25](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52008633846). Проверка сборки не равна проверке на физическом устройстве.
 
 ## Плата и GPIO
 
