@@ -25,8 +25,8 @@
 - [ ] Реализовать и проверить аудиокодеки ES7210/ES8311, запись/воспроизведение и AEC на плате.
 
 ## M2 — базовый ассистент
-- [ ] Wi-Fi provisioning.
-- [ ] Xiaozhi-compatible protocol adapter (WebSocket/MQTT).
+- [x] Secure BLE Wi-Fi provisioning (Security 1 / random PoP / NVS credentials); hardware validation pending.
+- [ ] Xiaozhi-compatible protocol adapter (WebSocket/MQTT) and cloud endpoint configuration.
 - [x] ES7210 dual-mic capture + WAV-to-SD action.
 - [ ] ES8311 playback, PA enable sequencing and AEC.
 - [ ] Wake word / VAD / AEC tuning.
