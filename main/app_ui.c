@@ -200,24 +200,24 @@ esp_err_t app_ui_init(void)
     lv_obj_align(s_camera_feedback, LV_ALIGN_CENTER, 0, 118);
 
     lv_obj_t *camera_button = lv_btn_create(screen);
-    lv_obj_set_size(camera_button, 95, 34);
-    lv_obj_align(camera_button, LV_ALIGN_CENTER, -108, 158);
+    lv_obj_set_size(camera_button, 72, 34);
+    lv_obj_align(camera_button, LV_ALIGN_CENTER, -120, 158);
     lv_obj_add_event_cb(camera_button, camera_button_event, LV_EVENT_CLICKED, NULL);
     lv_obj_t *camera_button_label = lv_label_create(camera_button);
     lv_label_set_text(camera_button_label, "PHOTO");
     lv_obj_center(camera_button_label);
 
     lv_obj_t *record_button = lv_btn_create(screen);
-    lv_obj_set_size(record_button, 95, 34);
-    lv_obj_align(record_button, LV_ALIGN_CENTER, 0, 158);
+    lv_obj_set_size(record_button, 72, 34);
+    lv_obj_align(record_button, LV_ALIGN_CENTER, -40, 158);
     lv_obj_add_event_cb(record_button, record_button_event, LV_EVENT_CLICKED, NULL);
     lv_obj_t *record_button_label = lv_label_create(record_button);
     lv_label_set_text(record_button_label, "REC 5S");
     lv_obj_center(record_button_label);
 
     lv_obj_t *speaker_button = lv_btn_create(screen);
-    lv_obj_set_size(speaker_button, 95, 34);
-    lv_obj_align(speaker_button, LV_ALIGN_CENTER, 108, 158);
+    lv_obj_set_size(speaker_button, 72, 34);
+    lv_obj_align(speaker_button, LV_ALIGN_CENTER, 40, 158);
     lv_obj_add_event_cb(speaker_button, speaker_button_event, LV_EVENT_CLICKED, NULL);
     lv_obj_t *speaker_button_label = lv_label_create(speaker_button);
     lv_label_set_text(speaker_button_label, "BEEP");
