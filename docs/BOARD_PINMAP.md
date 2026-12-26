@@ -1,6 +1,6 @@
 # LCKFB SZPI ESP32-S3 — проверенная карта подключений
 
-Источник: официальная документация LCKFB «立创·实战派 ESP32-S3», главы 1 и 9, включая пример инициализации LCD/PCA9557/FT6336. [Глава LVGL и touch](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/lvgl.html). Сверено 26.12.2026.
+Источник: официальная документация LCKFB «立创·实战派 ESP32-S3»: [LVGL/touch](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/lvgl.html), [камера GC0308](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/camera.html), [аудиовход ES7210](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/audio-input-es7210.html), [аудиовыход ES8311](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/audio-output-es8311.html). Сверено 27.12.2026.
 
 ## MCU и память
 - Модуль: ESP32-S3-WROOM-1-N16R8; Flash 16 MB; Octal PSRAM 8 MB.
