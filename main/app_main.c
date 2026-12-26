@@ -17,6 +17,8 @@
 #include "app_ui.h"
 #include "imu.h"
 #include "network.h"
+#include "audio_stream.h"
+#include "xiaozhi.h"
 
 static const char *TAG = "MY_ASSISTANT_TEST";
 
@@ -159,6 +161,6 @@ void app_main(void)
         esp_err_t ui_err = app_ui_init();
         if (ui_err != ESP_OK) ESP_LOGE(TAG, "LVGL UI initialization failed: %s", esp_err_to_name(ui_err));
     }
-    ESP_LOGI(TAG, "Bring-up complete: LVGL, touch, camera, IMU, mic recording and Wi-Fi provisioning modules are enabled where hardware is detected.");
+    ESP_LOGI(TAG, "Bring-up complete: LVGL, FT6336, camera, IMU, local audio tests, Opus audio streaming and Xiaozhi cloud bootstrap are initialized where hardware is available.");
     ESP_LOGI(TAG, "Capture the serial log and report the LCD result, SD status and detected flash size.");
 }
