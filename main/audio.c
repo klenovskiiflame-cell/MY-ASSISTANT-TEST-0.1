@@ -18,7 +18,7 @@
 #include "storage.h"
 
 #define AUDIO_I2C_PORT I2C_NUM_0
-#define AUDIO_I2S_PORT I2S_NUM_0
+#define AUDIO_I2S_PORT I2S_NUM_1
 #define AUDIO_SAMPLE_RATE 48000U
 #define AUDIO_CHANNELS 2U
 #define AUDIO_BITS 16U
