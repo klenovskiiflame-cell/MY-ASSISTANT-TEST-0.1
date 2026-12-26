@@ -23,7 +23,7 @@ static void log_device_info(void)
     uint32_t flash_size = 0;
     esp_chip_info(&chip);
     ESP_LOGI(TAG, "========================================");
-    ESP_LOGI(TAG, "MY ASSISTANT - DISPLAY BRING-UP TEST 0.3");
+    ESP_LOGI(TAG, "MY ASSISTANT - DISPLAY + TOUCH BRING-UP TEST 0.4");
     ESP_LOGI(TAG, "Chip: ESP32-S3, revision %d, cores=%d", chip.revision, chip.cores);
     ESP_LOGI(TAG, "Features: WiFi%s%s%s",
              (chip.features & CHIP_FEATURE_BT) ? ", Bluetooth" : "",
