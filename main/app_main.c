@@ -3,12 +3,12 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <sys/statvfs.h>
 
 #include "esp_chip_info.h"
 #include "esp_flash.h"
 #include "esp_log.h"
 #include "esp_system.h"
+#include "esp_vfs_fat.h"
 #include "storage.h"
 
 static const char *TAG = "MY_ASSISTANT_TEST";
@@ -67,7 +67,6 @@ static void sd_non_destructive_test(void)
         "/sdcard/assistant/diagnostics"
     };
     const char *path = "/sdcard/assistant/diagnostics/boot_test.txt";
-    struct statvfs fs;
     bool directories_ok = true;
 
     esp_err_t err = storage_sd_init();
@@ -111,13 +110,15 @@ static void sd_non_destructive_test(void)
         return;
     }
 
-    if (statvfs("/sdcard", &fs) == 0) {
-        unsigned long long total = (unsigned long long)fs.f_blocks * fs.f_frsize;
-        unsigned long long free_bytes = (unsigned long long)fs.f_bavail * fs.f_frsize;
+    uint64_t total_bytes = 0;
+    uint64_t free_bytes = 0;
+    err = esp_vfs_fat_info("/sdcard", &total_bytes, &free_bytes);
+    if (err == ESP_OK) {
         ESP_LOGI(TAG, "SD capacity: %llu MiB, available: %llu MiB",
-                 total / (1024ULL * 1024ULL), free_bytes / (1024ULL * 1024ULL));
+                 (unsigned long long)(total_bytes / (1024ULL * 1024ULL)),
+                 (unsigned long long)(free_bytes / (1024ULL * 1024ULL)));
     } else {
-        ESP_LOGW(TAG, "Could not query SD free space: errno=%d", errno);
+        ESP_LOGW(TAG, "Could not query SD free space: %s", esp_err_to_name(err));
     }
 
     ESP_LOGI(TAG, "SD library folders initialized; existing files were not deleted.");
