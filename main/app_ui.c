@@ -43,12 +43,15 @@ static bool s_hardware_action_busy;
 
 static void hardware_action_task(void *arg)
 {
-    const bool record_audio = ((uintptr_t)arg == 1U);
-    esp_err_t err = record_audio ? board_audio_record_five_seconds() : board_camera_capture_to_sd();
+    const uintptr_t action = (uintptr_t)arg;
+    esp_err_t err = action == 1U ? board_audio_record_five_seconds() :
+                    (action == 2U ? board_audio_speaker_test() : board_camera_capture_to_sd());
     if (lvgl_port_lock(10000)) {
         if (s_camera_feedback != NULL) {
-            if (record_audio) {
+            if (action == 1U) {
                 lv_label_set_text(s_camera_feedback, err == ESP_OK ? "WAV SAVED TO SD" : "MIC / SD ERROR");
+            } else if (action == 2U) {
+                lv_label_set_text(s_camera_feedback, err == ESP_OK ? "SPEAKER TEST OK" : "ES8311 / PA ERROR");
             } else {
                 lv_label_set_text(s_camera_feedback, err == ESP_OK ? "PHOTO SAVED TO SD" : "CAMERA / SD ERROR");
             }
@@ -61,15 +64,16 @@ static void hardware_action_task(void *arg)
     vTaskDelete(NULL);
 }
 
-static void start_hardware_action(bool record_audio)
+static void start_hardware_action(uintptr_t action)
 {
     if (s_hardware_action_busy) return;
     s_hardware_action_busy = true;
     if (s_camera_feedback != NULL) {
-        lv_label_set_text(s_camera_feedback, record_audio ? "RECORDING 5 SECONDS..." : "CAPTURING PHOTO...");
+        lv_label_set_text(s_camera_feedback, action == 1U ? "RECORDING 5 SECONDS..." :
+                          (action == 2U ? "SPEAKER TEST..." : "CAPTURING PHOTO..."));
     }
     if (xTaskCreate(hardware_action_task, "board_media_action", 12288,
-                    (void *)(uintptr_t)(record_audio ? 1U : 0U), 5, NULL) != pdPASS) {
+                    (void *)action, 5, NULL) != pdPASS) {
         s_hardware_action_busy = false;
         if (s_camera_feedback != NULL) lv_label_set_text(s_camera_feedback, "TASK START FAILED");
     }
@@ -77,12 +81,17 @@ static void start_hardware_action(bool record_audio)
 
 static void camera_button_event(lv_event_t *event)
 {
-    if (lv_event_get_code(event) == LV_EVENT_CLICKED) start_hardware_action(false);
+    if (lv_event_get_code(event) == LV_EVENT_CLICKED) start_hardware_action(0U);
 }
 
 static void record_button_event(lv_event_t *event)
 {
-    if (lv_event_get_code(event) == LV_EVENT_CLICKED) start_hardware_action(true);
+    if (lv_event_get_code(event) == LV_EVENT_CLICKED) start_hardware_action(1U);
+}
+
+static void speaker_button_event(lv_event_t *event)
+{
+    if (lv_event_get_code(event) == LV_EVENT_CLICKED) start_hardware_action(2U);
 }
 
 static void touch_test_button_event(lv_event_t *event)
@@ -179,20 +188,28 @@ esp_err_t app_ui_init(void)
     lv_obj_align(s_camera_feedback, LV_ALIGN_CENTER, 0, 118);
 
     lv_obj_t *camera_button = lv_btn_create(screen);
-    lv_obj_set_size(camera_button, 145, 34);
-    lv_obj_align(camera_button, LV_ALIGN_CENTER, -82, 158);
+    lv_obj_set_size(camera_button, 95, 34);
+    lv_obj_align(camera_button, LV_ALIGN_CENTER, -108, 158);
     lv_obj_add_event_cb(camera_button, camera_button_event, LV_EVENT_CLICKED, NULL);
     lv_obj_t *camera_button_label = lv_label_create(camera_button);
-    lv_label_set_text(camera_button_label, "TAKE PHOTO");
+    lv_label_set_text(camera_button_label, "PHOTO");
     lv_obj_center(camera_button_label);
 
     lv_obj_t *record_button = lv_btn_create(screen);
-    lv_obj_set_size(record_button, 145, 34);
-    lv_obj_align(record_button, LV_ALIGN_CENTER, 82, 158);
+    lv_obj_set_size(record_button, 95, 34);
+    lv_obj_align(record_button, LV_ALIGN_CENTER, 0, 158);
     lv_obj_add_event_cb(record_button, record_button_event, LV_EVENT_CLICKED, NULL);
     lv_obj_t *record_button_label = lv_label_create(record_button);
     lv_label_set_text(record_button_label, "RECORD 5S");
     lv_obj_center(record_button_label);
+
+    lv_obj_t *speaker_button = lv_btn_create(screen);
+    lv_obj_set_size(speaker_button, 95, 34);
+    lv_obj_align(speaker_button, LV_ALIGN_CENTER, 108, 158);
+    lv_obj_add_event_cb(speaker_button, speaker_button_event, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *speaker_button_label = lv_label_create(speaker_button);
+    lv_label_set_text(speaker_button_label, "BEEP");
+    lv_obj_center(speaker_button_label);
 
     lv_obj_t *footer = lv_label_create(screen);
     lv_label_set_text(footer, "BOARD TEST  |  BUILD 0.7");
