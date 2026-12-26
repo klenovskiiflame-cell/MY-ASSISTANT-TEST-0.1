@@ -27,7 +27,7 @@
 
 Проект ориентирован на ESP32-S3-WROOM-1-N16R8: 16 MB Flash и 8 MB Octal PSRAM. Реальные параметры экземпляра следует подтвердить по UART.
 
-Подробная карта и ограничения: [docs/BOARD_PINMAP.md](docs/BOARD_PINMAP.md).
+Подробная карта и ограничения: [docs/BOARD_PINMAP.md](docs/BOARD_PINMAP.md). GPIO камеры и аудиотракта сверены с [официальным руководством LCKFB по камере](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/camera.html), [ES7210](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/audio-input-es7210.html) и [ES8311](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/audio-output-es8311.html); до отдельного теста камера остаётся в standby, усилитель выключен.
 
 | Функция | GPIO / адрес |
 |---|---|
