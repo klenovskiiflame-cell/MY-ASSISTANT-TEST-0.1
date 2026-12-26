@@ -9,6 +9,8 @@
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_vfs_fat.h"
+#include "driver/i2c_master.h"
+#include "driver/gpio.h"
 #include "storage.h"
 
 static const char *TAG = "MY_ASSISTANT_TEST";
@@ -49,6 +51,60 @@ static bool ensure_directory(const char *path)
 
     ESP_LOGE(TAG, "Cannot create/check directory %s: errno=%d", path, errno);
     return false;
+}
+
+
+static void i2c_bus_diagnostics(void)
+{
+    static const uint8_t known_addresses[] = {
+        0x18, /* ES8311 audio codec */
+        0x19, /* PCA9557 I/O expander */
+        0x38, /* FT6336 touch controller */
+        0x41, /* ES7210 microphone ADC */
+        0x6A  /* QMI8658 IMU */
+    };
+    i2c_master_bus_handle_t bus = NULL;
+    i2c_master_bus_config_t config = {
+        .i2c_port = I2C_NUM_0,
+        .sda_io_num = GPIO_NUM_1,
+        .scl_io_num = GPIO_NUM_2,
+        .clk_source = I2C_CLK_SRC_DEFAULT,
+        .glitch_ignore_cnt = 7,
+        .flags.enable_internal_pullup = true,
+    };
+
+    ESP_LOGI(TAG, "Starting safe I2C scan: SDA=GPIO1, SCL=GPIO2");
+    esp_err_t err = i2c_new_master_bus(&config, &bus);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "I2C bus init failed: %s", esp_err_to_name(err));
+        return;
+    }
+
+    for (uint8_t address = 0x08; address <= 0x77; ++address) {
+        err = i2c_master_probe(bus, address, 30);
+        if (err == ESP_OK) {
+            bool known = false;
+            for (size_t i = 0; i < sizeof(known_addresses); ++i) {
+                if (known_addresses[i] == address) {
+                    known = true;
+                    break;
+                }
+            }
+            ESP_LOGI(TAG, "I2C device found at 0x%02X%s",
+                     address, known ? " (known board component)" : "");
+        }
+    }
+
+    for (size_t i = 0; i < sizeof(known_addresses); ++i) {
+        err = i2c_master_probe(bus, known_addresses[i], 30);
+        ESP_LOGI(TAG, "Expected 0x%02X: %s", known_addresses[i],
+                 err == ESP_OK ? "DETECTED" : "not detected");
+    }
+
+    err = i2c_del_master_bus(bus);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "I2C bus cleanup returned: %s", esp_err_to_name(err));
+    }
 }
 
 static void sd_non_destructive_test(void)
@@ -128,6 +184,7 @@ static void sd_non_destructive_test(void)
 void app_main(void)
 {
     log_device_info();
+    i2c_bus_diagnostics();
     sd_non_destructive_test();
 
     ESP_LOGI(TAG, "Hardware test complete. Display/audio/camera/IMU are not enabled in this build.");
