@@ -15,6 +15,7 @@ idf_component_register(
         esp32-camera
         esp_driver_i2s
         esp_codec_dev
+        esp_timer
         esp_wifi
         esp_event
         esp_netif
