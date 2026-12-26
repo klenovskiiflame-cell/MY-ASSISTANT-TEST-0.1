@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "app_main.c" "display.c" "touch.c" "app_ui.c" "camera.c" "imu.c" "audio.c" "network.c"
+    SRCS "app_main.c" "display.c" "touch.c" "app_ui.c" "camera.c" "imu.c" "audio.c" "audio_stream.cpp" "network.c" "xiaozhi.c"
     INCLUDE_DIRS "."
     REQUIRES
         storage
