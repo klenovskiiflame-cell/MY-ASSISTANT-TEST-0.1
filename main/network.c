@@ -68,7 +68,7 @@ static void make_provisioning_credentials(void)
 {
     static const char alphabet[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     uint8_t mac[6] = {0};
-    esp_wifi_get_mac(WIFI_IF_STA, mac);
+    esp_read_mac(mac, ESP_MAC_WIFI_STA);
     snprintf(s_service_name, sizeof(s_service_name), "MYA-%02X%02X%02X", mac[3], mac[4], mac[5]);
     for (size_t i = 0; i < 8; ++i) {
         s_pop[i] = alphabet[esp_random() % (sizeof(alphabet) - 1)];
