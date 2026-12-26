@@ -1,0 +1,305 @@
+#include "xiaozhi.h"
+
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
+#include <stdatomic.h>
+
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "esp_xiaozhi_chat.h"
+#include "esp_xiaozhi_info.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "network.h"
+#include "audio_stream.h"
+#include "app_ui.h"
+
+static const char *TAG = "XIAOZHI";
+static esp_xiaozhi_chat_handle_t s_chat;
+static atomic_bool s_ready;
+static atomic_bool s_talk_requested;
+static atomic_bool s_channel_task_busy;
+
+static void set_status(const char *status)
+{
+    ESP_LOGI(TAG, "%s", status);
+    app_ui_set_ai_status(status);
+}
+
+static void xiaozhi_audio_callback(const uint8_t *data, int len, void *ctx)
+{
+    (void)ctx;
+    if (data != NULL && len > 0) {
+        board_audio_stream_enqueue_opus(data, (size_t)len);
+    }
+}
+
+static void xiaozhi_event_callback(esp_xiaozhi_chat_event_t event, void *event_data, void *ctx)
+{
+    (void)ctx;
+    switch (event) {
+    case ESP_XIAOZHI_CHAT_EVENT_CHAT_TTS_STATE: {
+        const esp_xiaozhi_chat_tts_state_t *tts = (const esp_xiaozhi_chat_tts_state_t *)event_data;
+        if (tts == NULL) break;
+        if (tts->state == ESP_XIAOZHI_CHAT_TTS_STATE_START) {
+            board_audio_stream_stop_capture();
+            board_audio_stream_set_speaker_enabled(true);
+            set_status("XIAOZHI SPEAKING");
+        } else if (tts->state == ESP_XIAOZHI_CHAT_TTS_STATE_STOP) {
+            board_audio_stream_set_speaker_enabled(false);
+            set_status("XIAOZHI READY");
+        }
+        break;
+    }
+    case ESP_XIAOZHI_CHAT_EVENT_CHAT_TEXT: {
+        const esp_xiaozhi_chat_text_data_t *text = (const esp_xiaozhi_chat_text_data_t *)event_data;
+        if (text != NULL && text->text != NULL) {
+            ESP_LOGI(TAG, "%s: %s",
+                     text->role == ESP_XIAOZHI_CHAT_TEXT_ROLE_USER ? "USER" : "ASSISTANT",
+                     text->text);
+            app_ui_set_ai_status(text->role == ESP_XIAOZHI_CHAT_TEXT_ROLE_USER ?
+                                 "XIAOZHI HEARD YOU" : "XIAOZHI ANSWER RECEIVED");
+        }
+        break;
+    }
+    case ESP_XIAOZHI_CHAT_EVENT_CHAT_EMOJI:
+        ESP_LOGI(TAG, "Assistant emotion: %s", event_data ? (const char *)event_data : "unknown");
+        break;
+    case ESP_XIAOZHI_CHAT_EVENT_CHAT_ERROR: {
+        const esp_xiaozhi_chat_error_info_t *info = (const esp_xiaozhi_chat_error_info_t *)event_data;
+        ESP_LOGE(TAG, "Chat error: %s (%s)",
+                 info ? esp_err_to_name(info->code) : "unknown",
+                 (info && info->source) ? info->source : "no source");
+        board_audio_stream_stop_capture();
+        board_audio_stream_set_speaker_enabled(false);
+        set_status("XIAOZHI CONNECTION ERROR");
+        break;
+    }
+    case ESP_XIAOZHI_CHAT_EVENT_CHAT_SYSTEM_CMD:
+        if (event_data != NULL && strcmp((const char *)event_data, "reboot") == 0) {
+            ESP_LOGW(TAG, "Ignoring remote reboot command; local confirmation is required");
+            set_status("REMOTE REBOOT BLOCKED");
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+static void xiaozhi_system_event(void *arg, esp_event_base_t event_base,
+                                 int32_t event_id, void *event_data)
+{
+    (void)arg;
+    (void)event_base;
+    (void)event_data;
+    switch (event_id) {
+    case ESP_XIAOZHI_CHAT_EVENT_CONNECTED:
+        set_status("XIAOZHI CLOUD CONNECTED");
+        break;
+    case ESP_XIAOZHI_CHAT_EVENT_DISCONNECTED:
+        board_audio_stream_stop_capture();
+        board_audio_stream_set_speaker_enabled(false);
+        set_status("XIAOZHI CLOUD OFFLINE");
+        break;
+    case ESP_XIAOZHI_CHAT_EVENT_AUDIO_CHANNEL_OPENED: {
+        esp_xiaozhi_chat_audio_t params = {0};
+        if (esp_xiaozhi_chat_get_audio_params(s_chat, &params) == ESP_OK) {
+            board_audio_stream_set_decoder_params(params.sample_rate, params.frame_duration);
+        }
+        set_status("XIAOZHI AUDIO OPEN");
+        break;
+    }
+    case ESP_XIAOZHI_CHAT_EVENT_AUDIO_CHANNEL_CLOSED:
+        board_audio_stream_stop_capture();
+        board_audio_stream_set_speaker_enabled(false);
+        set_status("XIAOZHI READY");
+        break;
+    case ESP_XIAOZHI_CHAT_EVENT_SERVER_GOODBYE:
+        set_status("XIAOZHI SERVER CLOSED SESSION");
+        break;
+    default:
+        break;
+    }
+}
+
+static void audio_channel_task(void *arg)
+{
+    (void)arg;
+    esp_err_t err = ESP_OK;
+    bool opened_here = false;
+
+    if (!atomic_load(&s_ready) || s_chat == 0) {
+        set_status("XIAOZHI NOT READY");
+        goto done;
+    }
+    if (!esp_xiaozhi_chat_is_audio_channel_opened(s_chat)) {
+        set_status("XIAOZHI CONNECTING AUDIO");
+        err = esp_xiaozhi_chat_open_audio_channel(s_chat, NULL, NULL, 0);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "Open audio channel failed: %s", esp_err_to_name(err));
+            set_status("XIAOZHI AUDIO CONNECT FAILED");
+            goto done;
+        }
+        opened_here = true;
+        esp_xiaozhi_chat_audio_t params = {0};
+        if (esp_xiaozhi_chat_get_audio_params(s_chat, &params) == ESP_OK) {
+            board_audio_stream_set_decoder_params(params.sample_rate, params.frame_duration);
+        }
+    }
+
+    if (!atomic_load(&s_talk_requested)) {
+        if (opened_here) esp_xiaozhi_chat_close_audio_channel(s_chat);
+        goto done;
+    }
+
+    err = esp_xiaozhi_chat_send_start_listening(
+        s_chat, ESP_XIAOZHI_CHAT_LISTENING_MODE_MANUAL);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Start listening failed: %s", esp_err_to_name(err));
+        set_status("XIAOZHI LISTEN START FAILED");
+        if (opened_here) esp_xiaozhi_chat_close_audio_channel(s_chat);
+        goto done;
+    }
+    board_audio_stream_start_capture();
+    set_status("XIAOZHI LISTENING");
+
+done:
+    atomic_store(&s_channel_task_busy, false);
+    vTaskDelete(NULL);
+}
+
+static void xiaozhi_bootstrap_task(void *arg)
+{
+    (void)arg;
+    set_status("WAITING FOR WI-FI");
+    for (int i = 0; i < 600 && !board_network_is_connected(); ++i) {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+    if (!board_network_is_connected()) {
+        set_status("XIAOZHI WAITING FOR WI-FI");
+        vTaskDelete(NULL);
+        return;
+    }
+
+    set_status("XIAOZHI SERVER DISCOVERY");
+    esp_xiaozhi_chat_info_t info = {0};
+    esp_err_t err = esp_xiaozhi_chat_get_info(&info);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Xiaozhi bootstrap failed: %s", esp_err_to_name(err));
+        set_status("XIAOZHI SERVER DISCOVERY FAILED");
+        esp_xiaozhi_chat_free_info(&info);
+        vTaskDelete(NULL);
+        return;
+    }
+
+    if (info.has_activation_challenge) {
+        ESP_LOGE(TAG, "Server requires signed activation challenge; no board signing key is configured");
+        set_status("XIAOZHI ACTIVATION NEEDS DEVICE KEY");
+        esp_xiaozhi_chat_free_info(&info);
+        vTaskDelete(NULL);
+        return;
+    }
+
+    if (info.has_activation_code) {
+        char status[96];
+        snprintf(status, sizeof(status), "ACTIVATE XIAOZHI CODE: %s",
+                 info.activation_code ? info.activation_code : "CHECK LOG");
+        set_status(status);
+        ESP_LOGI(TAG, "Enter the displayed activation code in the Xiaozhi account portal.");
+        const int timeout_ms = info.activation_timeout_ms > 0 ? info.activation_timeout_ms : 600000;
+        const int64_t deadline = esp_timer_get_time() + (int64_t)timeout_ms * 1000;
+        do {
+            err = esp_xiaozhi_chat_activate(&info, NULL);
+            if (err == ESP_OK) break;
+            if (err != ESP_ERR_TIMEOUT) {
+                ESP_LOGE(TAG, "Xiaozhi activation failed: %s", esp_err_to_name(err));
+                set_status("XIAOZHI ACTIVATION FAILED");
+                esp_xiaozhi_chat_free_info(&info);
+                vTaskDelete(NULL);
+                return;
+            }
+            vTaskDelay(pdMS_TO_TICKS(3000));
+        } while (esp_timer_get_time() < deadline && board_network_is_connected());
+
+        if (err != ESP_OK) {
+            set_status("XIAOZHI ACTIVATION TIMED OUT");
+            esp_xiaozhi_chat_free_info(&info);
+            vTaskDelete(NULL);
+            return;
+        }
+    }
+
+    esp_xiaozhi_chat_config_t config = ESP_XIAOZHI_CHAT_DEFAULT_CONFIG();
+    config.audio_type = ESP_XIAOZHI_CHAT_AUDIO_TYPE_OPUS;
+    config.audio_callback = xiaozhi_audio_callback;
+    config.event_callback = xiaozhi_event_callback;
+    config.has_mqtt_config = info.has_mqtt_config;
+    config.has_websocket_config = info.has_websocket_config;
+
+    err = esp_xiaozhi_chat_init(&config, &s_chat);
+    if (err == ESP_OK) {
+        esp_xiaozhi_chat_set_event_callback; /* API compatibility marker intentionally not invoked */
+        err = esp_event_handler_register(ESP_XIAOZHI_CHAT_EVENTS, ESP_EVENT_ANY_ID,
+                                         xiaozhi_system_event, NULL);
+    }
+    if (err == ESP_OK) err = esp_xiaozhi_chat_start(s_chat);
+    esp_xiaozhi_chat_free_info(&info);
+
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Xiaozhi chat start failed: %s", esp_err_to_name(err));
+        set_status("XIAOZHI START FAILED");
+        if (s_chat != 0) {
+            esp_xiaozhi_chat_deinit(s_chat);
+            s_chat = 0;
+        }
+        vTaskDelete(NULL);
+        return;
+    }
+
+    board_audio_stream_set_chat_handle(s_chat);
+    atomic_store(&s_ready, true);
+    set_status("XIAOZHI READY - HOLD TALK");
+    vTaskDelete(NULL);
+}
+
+esp_err_t board_xiaozhi_init(void)
+{
+    if (xTaskCreate(xiaozhi_bootstrap_task, "xiaozhi_bootstrap", 8192, NULL, 5, NULL) != pdPASS) {
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
+}
+
+void board_xiaozhi_start_listening(void)
+{
+    if (!atomic_load(&s_ready)) {
+        set_status("XIAOZHI NOT CONNECTED");
+        return;
+    }
+    atomic_store(&s_talk_requested, true);
+    bool expected = false;
+    if (atomic_compare_exchange_strong(&s_channel_task_busy, &expected, true)) {
+        if (xTaskCreate(audio_channel_task, "xiaozhi_channel", 4096, NULL, 6, NULL) != pdPASS) {
+            atomic_store(&s_channel_task_busy, false);
+            set_status("XIAOZHI TASK ERROR");
+        }
+    } else if (esp_xiaozhi_chat_is_audio_channel_opened(s_chat)) {
+        esp_xiaozhi_chat_send_start_listening(s_chat, ESP_XIAOZHI_CHAT_LISTENING_MODE_MANUAL);
+        board_audio_stream_start_capture();
+    }
+}
+
+void board_xiaozhi_stop_listening(void)
+{
+    atomic_store(&s_talk_requested, false);
+    board_audio_stream_stop_capture();
+    if (s_chat != 0 && esp_xiaozhi_chat_is_audio_channel_opened(s_chat)) {
+        esp_xiaozhi_chat_send_stop_listening(s_chat);
+    }
+}
+
+bool board_xiaozhi_is_ready(void)
+{
+    return atomic_load(&s_ready);
+}
