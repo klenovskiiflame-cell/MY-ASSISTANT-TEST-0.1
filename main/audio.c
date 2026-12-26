@@ -124,20 +124,20 @@ esp_err_t board_audio_record_five_seconds(void)
     err = i2s_channel_init_tdm_mode(rx_channel, &tdm_cfg);
     if (err != ESP_OK) goto cleanup;
 
-    const audio_codec_i2c_cfg_t i2c_cfg = {
+    audio_codec_i2c_cfg_t i2c_cfg = {
         .port = AUDIO_I2C_PORT,
         .addr = 0x41, /* LCKFB board straps ES7210 AD0 high, AD1 low */
         .bus_handle = i2c_bus,
     };
-    const audio_codec_ctrl_if_t *ctrl_if = audio_codec_new_i2c_ctrl((audio_codec_i2c_cfg_t *)&i2c_cfg);
+    const audio_codec_ctrl_if_t *ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
     if (ctrl_if == NULL) { err = ESP_FAIL; goto cleanup; }
 
-    const audio_codec_i2s_cfg_t data_cfg = {
+    audio_codec_i2s_cfg_t data_cfg = {
         .port = AUDIO_I2S_PORT,
         .rx_handle = rx_channel,
         .tx_handle = NULL,
     };
-    const audio_codec_data_if_t *data_if = audio_codec_new_i2s_data((audio_codec_i2s_cfg_t *)&data_cfg);
+    const audio_codec_data_if_t *data_if = audio_codec_new_i2s_data(&data_cfg);
     if (data_if == NULL) { err = ESP_FAIL; goto cleanup; }
 
     es7210_codec_cfg_t es7210_cfg = {
@@ -150,12 +150,12 @@ esp_err_t board_audio_record_five_seconds(void)
     const audio_codec_if_t *codec_if = es7210_codec_new(&es7210_cfg);
     if (codec_if == NULL) { err = ESP_FAIL; goto cleanup; }
 
-    const esp_codec_dev_cfg_t dev_cfg = {
+    esp_codec_dev_cfg_t dev_cfg = {
         .dev_type = ESP_CODEC_DEV_TYPE_IN,
         .codec_if = codec_if,
         .data_if = data_if,
     };
-    codec = esp_codec_dev_new((esp_codec_dev_cfg_t *)&dev_cfg);
+    codec = esp_codec_dev_new(&dev_cfg);
     if (codec == NULL) { err = ESP_ERR_NO_MEM; goto cleanup; }
 
     esp_codec_dev_sample_info_t sample_cfg = {
