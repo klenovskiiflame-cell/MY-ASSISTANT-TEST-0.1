@@ -178,3 +178,13 @@ esp_err_t board_display_st7789_test(void)
     else ESP_LOGE(TAG, "LCD test pattern transfer failed: %s", esp_err_to_name(err));
     return err;
 }
+
+esp_err_t board_display_get_lvgl_handles(esp_lcd_panel_io_handle_t *io_handle,
+                                         esp_lcd_panel_handle_t *panel_handle)
+{
+    if (io_handle == NULL || panel_handle == NULL) return ESP_ERR_INVALID_ARG;
+    if (s_panel == NULL || s_panel_io == NULL) return ESP_ERR_INVALID_STATE;
+    *io_handle = s_panel_io;
+    *panel_handle = s_panel;
+    return ESP_OK;
+}
