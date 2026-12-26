@@ -15,6 +15,7 @@
 #include "display.h"
 #include "touch.h"
 #include "app_ui.h"
+#include "imu.h"
 
 static const char *TAG = "MY_ASSISTANT_TEST";
 
@@ -144,6 +145,8 @@ void app_main(void)
 {
     log_device_info();
     i2c_bus_diagnostics();
+    esp_err_t imu_err = board_imu_qmi8658_diagnostics();
+    if (imu_err != ESP_OK) ESP_LOGW(TAG, "QMI8658 diagnostic did not complete: %s", esp_err_to_name(imu_err));
     esp_err_t display_err = board_display_st7789_test();
     if (display_err != ESP_OK) ESP_LOGE(TAG, "ST7789 display test failed: %s", esp_err_to_name(display_err));
     esp_err_t touch_err = board_touch_ft6336_diagnostics();
