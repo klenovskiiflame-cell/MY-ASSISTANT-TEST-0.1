@@ -105,6 +105,10 @@ esp_err_t board_audio_speaker_test(void)
     bool owns_bus = false;
     i2s_chan_handle_t tx = NULL;
     esp_codec_dev_handle_t codec = NULL;
+    const audio_codec_ctrl_if_t *ctrl_if = NULL;
+    const audio_codec_data_if_t *data_if = NULL;
+    const audio_codec_if_t *codec_if = NULL;
+    const audio_codec_gpio_if_t *gpio_if = NULL;
     esp_err_t err = audio_get_i2c_bus(&bus, &owns_bus);
     if (err != ESP_OK) goto cleanup;
 
@@ -126,18 +130,19 @@ esp_err_t board_audio_speaker_test(void)
     if (err != ESP_OK) goto cleanup;
 
     audio_codec_i2c_cfg_t i2c_cfg = {
-        .port = AUDIO_I2C_PORT, .addr = 0x18, .bus_handle = bus,
+        .port = AUDIO_I2C_PORT, .addr = 0x30, /* ES8311 7-bit 0x18, codec layer takes 8-bit address */ .bus_handle = bus,
     };
-    const audio_codec_ctrl_if_t *ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
+    ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
     if (ctrl_if == NULL) { err = ESP_FAIL; goto cleanup; }
     audio_codec_i2s_cfg_t data_cfg = {
         .port = AUDIO_I2S_PORT, .rx_handle = NULL, .tx_handle = tx,
     };
-    const audio_codec_data_if_t *data_if = audio_codec_new_i2s_data(&data_cfg);
+    data_if = audio_codec_new_i2s_data(&data_cfg);
     if (data_if == NULL) { err = ESP_FAIL; goto cleanup; }
+    gpio_if = audio_codec_new_gpio();
     es8311_codec_cfg_t codec_cfg = {
         .ctrl_if = ctrl_if,
-        .gpio_if = audio_codec_new_gpio(),
+        .gpio_if = gpio_if,
         .codec_mode = ESP_CODEC_DEV_WORK_MODE_DAC,
         .pa_pin = -1,
         .pa_reverted = false,
@@ -149,7 +154,7 @@ esp_err_t board_audio_speaker_test(void)
         .no_dac_ref = false,
         .mclk_div = I2S_MCLK_MULTIPLE_256,
     };
-    const audio_codec_if_t *codec_if = es8311_codec_new(&codec_cfg);
+    codec_if = es8311_codec_new(&codec_cfg);
     if (codec_if == NULL) { err = ESP_FAIL; goto cleanup; }
     esp_codec_dev_cfg_t dev_cfg = {
         .dev_type = ESP_CODEC_DEV_TYPE_OUT, .codec_if = codec_if, .data_if = data_if,
@@ -200,10 +205,11 @@ esp_err_t board_audio_speaker_test(void)
 
 cleanup:
     if (bus != NULL) set_pa_enabled(bus, false);
-    if (codec != NULL) {
-        esp_codec_dev_close(codec);
-        esp_codec_dev_delete(codec);
-    }
+    if (codec != NULL) esp_codec_dev_delete(codec);
+    if (codec_if != NULL) audio_codec_delete_codec_if(codec_if);
+    if (data_if != NULL) audio_codec_delete_data_if(data_if);
+    if (ctrl_if != NULL) audio_codec_delete_ctrl_if(ctrl_if);
+    if (gpio_if != NULL) audio_codec_delete_gpio_if(gpio_if);
     if (tx != NULL) i2s_del_channel(tx);
     if (owns_bus && bus != NULL) i2c_del_master_bus(bus);
     return err;
@@ -240,6 +246,9 @@ esp_err_t board_audio_record_five_seconds(void)
     bool owns_i2c_bus = false;
     i2s_chan_handle_t rx_channel = NULL;
     esp_codec_dev_handle_t codec = NULL;
+    const audio_codec_ctrl_if_t *ctrl_if = NULL;
+    const audio_codec_data_if_t *data_if = NULL;
+    const audio_codec_if_t *codec_if = NULL;
     FILE *file = NULL;
     char temp_path[112] = {0};
     char final_path[112] = {0};
@@ -273,10 +282,10 @@ esp_err_t board_audio_record_five_seconds(void)
 
     audio_codec_i2c_cfg_t i2c_cfg = {
         .port = AUDIO_I2C_PORT,
-        .addr = 0x41, /* LCKFB board straps ES7210 AD0 high, AD1 low */
+        .addr = 0x82, /* LCKFB 7-bit address 0x41; codec layer takes 8-bit address */
         .bus_handle = i2c_bus,
     };
-    const audio_codec_ctrl_if_t *ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
+    ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
     if (ctrl_if == NULL) { err = ESP_FAIL; goto cleanup; }
 
     audio_codec_i2s_cfg_t data_cfg = {
@@ -284,7 +293,7 @@ esp_err_t board_audio_record_five_seconds(void)
         .rx_handle = rx_channel,
         .tx_handle = NULL,
     };
-    const audio_codec_data_if_t *data_if = audio_codec_new_i2s_data(&data_cfg);
+    data_if = audio_codec_new_i2s_data(&data_cfg);
     if (data_if == NULL) { err = ESP_FAIL; goto cleanup; }
 
     es7210_codec_cfg_t es7210_cfg = {
@@ -294,7 +303,7 @@ esp_err_t board_audio_record_five_seconds(void)
         .mclk_src = ES7210_MCLK_FROM_PAD,
         .mclk_div = I2S_MCLK_MULTIPLE_256,
     };
-    const audio_codec_if_t *codec_if = es7210_codec_new(&es7210_cfg);
+    codec_if = es7210_codec_new(&es7210_cfg);
     if (codec_if == NULL) { err = ESP_FAIL; goto cleanup; }
 
     esp_codec_dev_cfg_t dev_cfg = {
@@ -365,10 +374,10 @@ esp_err_t board_audio_record_five_seconds(void)
 cleanup:
     if (file != NULL) fclose(file);
     if (err != ESP_OK && temp_path[0] != '\0') unlink(temp_path);
-    if (codec != NULL) {
-        esp_codec_dev_close(codec);
-        esp_codec_dev_delete(codec);
-    }
+    if (codec != NULL) esp_codec_dev_delete(codec);
+    if (codec_if != NULL) audio_codec_delete_codec_if(codec_if);
+    if (data_if != NULL) audio_codec_delete_data_if(data_if);
+    if (ctrl_if != NULL) audio_codec_delete_ctrl_if(ctrl_if);
     if (rx_channel != NULL) i2s_del_channel(rx_channel);
     if (owns_i2c_bus && i2c_bus != NULL) i2c_del_master_bus(i2c_bus);
     return err;
