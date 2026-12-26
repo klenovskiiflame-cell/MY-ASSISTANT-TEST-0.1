@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 
 #include "esp_chip_info.h"
 #include "esp_flash.h"
@@ -19,7 +20,7 @@ static void log_device_info(void)
     esp_chip_info(&chip);
 
     ESP_LOGI(TAG, "========================================");
-    ESP_LOGI(TAG, "MY ASSISTANT - SAFE HARDWARE TEST 0.1");
+    ESP_LOGI(TAG, "MY ASSISTANT - SAFE HARDWARE TEST 0.2");
     ESP_LOGI(TAG, "Chip: ESP32-S3, revision %d, cores=%d", chip.revision, chip.cores);
     ESP_LOGI(TAG, "Features: WiFi%s%s%s",
              (chip.features & CHIP_FEATURE_BT) ? ", Bluetooth" : "",
@@ -36,12 +37,38 @@ static void log_device_info(void)
     ESP_LOGI(TAG, "========================================");
 }
 
+static bool ensure_directory(const char *path)
+{
+    if (mkdir(path, 0775) == 0 || errno == EEXIST) {
+        struct stat st;
+        if (stat(path, &st) == 0 && S_ISDIR(st.st_mode)) {
+            ESP_LOGI(TAG, "SD directory ready: %s", path);
+            return true;
+        }
+    }
+
+    ESP_LOGE(TAG, "Cannot create/check directory %s: errno=%d", path, errno);
+    return false;
+}
+
 static void sd_non_destructive_test(void)
 {
-    const char *base = "/sdcard/assistant";
-    const char *diag = "/sdcard/assistant/diagnostics";
+    static const char *const directories[] = {
+        "/sdcard/assistant",
+        "/sdcard/assistant/config",
+        "/sdcard/assistant/memory",
+        "/sdcard/assistant/notes",
+        "/sdcard/assistant/recordings",
+        "/sdcard/assistant/photos",
+        "/sdcard/assistant/music",
+        "/sdcard/assistant/cache",
+        "/sdcard/assistant/backups",
+        "/sdcard/assistant/logs",
+        "/sdcard/assistant/diagnostics"
+    };
     const char *path = "/sdcard/assistant/diagnostics/boot_test.txt";
-    struct stat st;
+    struct statvfs fs;
+    bool directories_ok = true;
 
     esp_err_t err = storage_sd_init();
     if (err != ESP_OK) {
@@ -50,12 +77,14 @@ static void sd_non_destructive_test(void)
         return;
     }
 
-    if (mkdir(base, 0775) != 0 && errno != EEXIST) {
-        ESP_LOGE(TAG, "Cannot create %s: errno=%d", base, errno);
-        return;
+    for (size_t i = 0; i < sizeof(directories) / sizeof(directories[0]); ++i) {
+        if (!ensure_directory(directories[i])) {
+            directories_ok = false;
+        }
     }
-    if (mkdir(diag, 0775) != 0 && errno != EEXIST) {
-        ESP_LOGE(TAG, "Cannot create %s: errno=%d", diag, errno);
+
+    if (!directories_ok) {
+        ESP_LOGE(TAG, "One or more SD library directories could not be prepared");
         return;
     }
 
@@ -64,6 +93,7 @@ static void sd_non_destructive_test(void)
         ESP_LOGE(TAG, "Cannot open SD test file: errno=%d", errno);
         return;
     }
+
     const char *line = "MY_ASSISTANT_TEST: SD write/read check passed\n";
     size_t written = fwrite(line, 1, strlen(line), f);
     bool flushed = (fflush(f) == 0);
@@ -81,10 +111,17 @@ static void sd_non_destructive_test(void)
         return;
     }
 
-    if (stat("/sdcard", &st) == 0) {
-        ESP_LOGI(TAG, "SD mount point is accessible");
+    if (statvfs("/sdcard", &fs) == 0) {
+        unsigned long long total = (unsigned long long)fs.f_blocks * fs.f_frsize;
+        unsigned long long free_bytes = (unsigned long long)fs.f_bavail * fs.f_frsize;
+        ESP_LOGI(TAG, "SD capacity: %llu MiB, available: %llu MiB",
+                 total / (1024ULL * 1024ULL), free_bytes / (1024ULL * 1024ULL));
+    } else {
+        ESP_LOGW(TAG, "Could not query SD free space: errno=%d", errno);
     }
-    ESP_LOGI(TAG, "SD test is non-destructive; existing files were not deleted.");
+
+    ESP_LOGI(TAG, "SD library folders initialized; existing files were not deleted.");
+    ESP_LOGI(TAG, "SD test is non-destructive; automatic formatting is disabled.");
 }
 
 void app_main(void)
@@ -92,6 +129,6 @@ void app_main(void)
     log_device_info();
     sd_non_destructive_test();
 
-    ESP_LOGI(TAG, "Hardware test complete. Display/audio/camera/IMU are intentionally not driven yet.");
-    ESP_LOGI(TAG, "Please capture the serial log and report SD status and detected flash size.");
+    ESP_LOGI(TAG, "Hardware test complete. Display/audio/camera/IMU are not enabled in this build.");
+    ESP_LOGI(TAG, "Capture the serial log and report SD status and detected flash size.");
 }
