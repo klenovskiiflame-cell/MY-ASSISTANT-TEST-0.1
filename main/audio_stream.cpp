@@ -82,7 +82,7 @@ static esp_err_t get_i2c_bus(void)
         .scl_io_num = GPIO_NUM_2,
         .clk_source = I2C_CLK_SRC_DEFAULT,
         .glitch_ignore_cnt = 7,
-        .flags.enable_internal_pullup = true,
+        .flags = {.enable_internal_pullup = true},
     };
     err = i2c_new_master_bus(&cfg, &s_i2c_bus);
     if (err == ESP_OK) s_owns_i2c_bus = true;
@@ -293,14 +293,14 @@ extern "C" esp_err_t board_audio_stream_init(void)
     {
         const i2s_tdm_config_t rx_cfg = {
             .clk_cfg = {
-                .clk_src = I2S_CLK_SRC_DEFAULT,
                 .sample_rate_hz = AUDIO_BOARD_RATE,
+                .clk_src = I2S_CLK_SRC_DEFAULT,
                 .mclk_multiple = I2S_MCLK_MULTIPLE_256,
                 .bclk_div = 8,
             },
             .slot_cfg = I2S_TDM_PHILIPS_SLOT_DEFAULT_CONFIG(
                 I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO,
-                I2S_TDM_SLOT0 | I2S_TDM_SLOT1),
+                static_cast<i2s_tdm_slot_mask_t>(I2S_TDM_SLOT0 | I2S_TDM_SLOT1)),
             .gpio_cfg = {
                 .mclk = GPIO_NUM_38, .bclk = GPIO_NUM_14, .ws = GPIO_NUM_13,
                 .dout = I2S_GPIO_UNUSED, .din = GPIO_NUM_12,
@@ -312,14 +312,14 @@ extern "C" esp_err_t board_audio_stream_init(void)
     }
 
     {
-        const audio_codec_i2s_cfg_t data_cfg = {
+        audio_codec_i2s_cfg_t data_cfg = {
             .port = AUDIO_I2S_PORT, .rx_handle = s_rx_channel, .tx_handle = s_tx_channel,
         };
         s_data_if = audio_codec_new_i2s_data(&data_cfg);
         if (s_data_if == nullptr) { err = ESP_FAIL; goto fail; }
     }
     {
-        const audio_codec_i2c_cfg_t out_i2c = {
+        audio_codec_i2c_cfg_t out_i2c = {
             .port = AUDIO_I2C_PORT, .addr = 0x30, .bus_handle = s_i2c_bus,
         };
         s_out_ctrl = audio_codec_new_i2c_ctrl(&out_i2c);
@@ -336,14 +336,14 @@ extern "C" esp_err_t board_audio_stream_init(void)
         };
         s_out_codec_if = es8311_codec_new(&out_cfg);
         if (s_out_codec_if == nullptr) { err = ESP_FAIL; goto fail; }
-        const esp_codec_dev_cfg_t dev_cfg = {
+        esp_codec_dev_cfg_t dev_cfg = {
             .dev_type = ESP_CODEC_DEV_TYPE_OUT, .codec_if = s_out_codec_if, .data_if = s_data_if,
         };
         s_out_dev = esp_codec_dev_new(&dev_cfg);
         if (s_out_dev == nullptr) { err = ESP_ERR_NO_MEM; goto fail; }
     }
     {
-        const audio_codec_i2c_cfg_t in_i2c = {
+        audio_codec_i2c_cfg_t in_i2c = {
             .port = AUDIO_I2C_PORT, .addr = 0x82, .bus_handle = s_i2c_bus,
         };
         s_in_ctrl = audio_codec_new_i2c_ctrl(&in_i2c);
