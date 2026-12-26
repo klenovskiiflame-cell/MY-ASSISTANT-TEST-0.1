@@ -6,6 +6,7 @@
 #include "camera.h"
 #include "audio.h"
 #include "network.h"
+#include "xiaozhi.h"
 #include <stdint.h>
 #include <stdio.h>
 #include "freertos/FreeRTOS.h"
@@ -22,6 +23,7 @@ static const char *TAG = "APP_UI";
 static lv_disp_t *s_display;
 static lv_obj_t *s_touch_feedback;
 static lv_obj_t *s_status_label;
+static char s_ai_status[96] = "starting";
 
 static void network_status_timer(lv_timer_t *timer)
 {
@@ -92,6 +94,16 @@ static void record_button_event(lv_event_t *event)
 static void speaker_button_event(lv_event_t *event)
 {
     if (lv_event_get_code(event) == LV_EVENT_CLICKED) start_hardware_action(2U);
+}
+
+static void talk_button_event(lv_event_t *event)
+{
+    const lv_event_code_t code = lv_event_get_code(event);
+    if (code == LV_EVENT_PRESSED) {
+        board_xiaozhi_start_listening();
+    } else if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
+        board_xiaozhi_stop_listening();
+    }
 }
 
 static void touch_test_button_event(lv_event_t *event)
@@ -200,7 +212,7 @@ esp_err_t app_ui_init(void)
     lv_obj_align(record_button, LV_ALIGN_CENTER, 0, 158);
     lv_obj_add_event_cb(record_button, record_button_event, LV_EVENT_CLICKED, NULL);
     lv_obj_t *record_button_label = lv_label_create(record_button);
-    lv_label_set_text(record_button_label, "RECORD 5S");
+    lv_label_set_text(record_button_label, "REC 5S");
     lv_obj_center(record_button_label);
 
     lv_obj_t *speaker_button = lv_btn_create(screen);
@@ -211,8 +223,8 @@ esp_err_t app_ui_init(void)
     lv_label_set_text(speaker_button_label, "BEEP");
     lv_obj_center(speaker_button_label);
 
-    lv_obj_t *footer = lv_label_create(screen);
-    lv_label_set_text(footer, "BOARD TEST  |  BUILD 0.7");
+    lv_obj_t *talk_button = lv_btn_create(screen);\n    lv_obj_set_size(talk_button, 72, 34);\n    lv_obj_align(talk_button, LV_ALIGN_CENTER, 120, 158);\n    lv_obj_add_event_cb(talk_button, talk_button_event, LV_EVENT_PRESSED, NULL);\n    lv_obj_add_event_cb(talk_button, talk_button_event, LV_EVENT_RELEASED, NULL);\n    lv_obj_add_event_cb(talk_button, talk_button_event, LV_EVENT_PRESS_LOST, NULL);\n    lv_obj_t *talk_label = lv_label_create(talk_button);\n    lv_label_set_text(talk_label, "TALK");\n    lv_obj_center(talk_label);\n\n    lv_obj_t *footer = lv_label_create(screen);
+    lv_label_set_text(footer, "XIAOZHI AI  |  HOLD TALK");
     lv_obj_set_style_text_color(footer, lv_color_hex(0x9CA3AF), LV_PART_MAIN);
     lv_obj_align(footer, LV_ALIGN_BOTTOM_MID, 0, -8);
 
@@ -225,4 +237,20 @@ esp_err_t app_ui_init(void)
     lvgl_port_unlock();
     ESP_LOGI(TAG, "LVGL status screen initialized; FT6336 input is read-only");
     return ESP_OK;
+}
+
+void app_ui_set_ai_status(const char *status)
+{
+    if (status == NULL) return;
+    if (s_display == NULL) {
+        snprintf(s_ai_status, sizeof(s_ai_status), "%s", status);
+        return;
+    }
+    if (lvgl_port_lock(1000)) {
+        snprintf(s_ai_status, sizeof(s_ai_status), "%s", status);
+        network_status_timer(NULL);
+        lvgl_port_unlock();
+    } else {
+        snprintf(s_ai_status, sizeof(s_ai_status), "%s", status);
+    }
 }
