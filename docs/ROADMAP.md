@@ -27,7 +27,8 @@
 ## M2 — базовый ассистент
 - [ ] Wi-Fi provisioning.
 - [ ] Xiaozhi-compatible protocol adapter (WebSocket/MQTT).
-- [ ] Audio capture/playback и codec.
+- [x] ES7210 dual-mic capture + WAV-to-SD action.
+- [ ] ES8311 playback, PA enable sequencing and AEC.
 - [ ] Wake word / VAD / AEC tuning.
 - [ ] Облачный STT/LLM/TTS.
 
