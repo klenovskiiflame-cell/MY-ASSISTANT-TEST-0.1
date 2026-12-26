@@ -25,3 +25,7 @@ CONFIG_ESP_PROTOCOMM_SUPPORT_SECURITY_VERSION_1=y
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
 
 CONFIG_XIAOZHI_OTA_URL="https://api.tenclass.net/xiaozhi/ota/"
+
+# Camera vision tool performs JPEG upload and needs a larger transient MCP worker stack.
+CONFIG_XIAOZHI_MCP_WORKER_STACK_SIZE=8192
+CONFIG_XIAOZHI_MCP_STACK_IN_PSRAM=y

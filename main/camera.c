@@ -20,6 +20,7 @@
 static const char *TAG = "BOARD_CAMERA";
 static i2c_master_bus_handle_t s_camera_bus;
 static bool s_camera_owns_bus;
+static bool s_camera_busy;
 
 static esp_err_t camera_sccb_bus_start(void)
 {
@@ -149,13 +150,21 @@ static esp_err_t camera_capture_internal(bool save_to_sd, uint8_t **out_jpeg, si
 {
     if (out_jpeg != NULL) *out_jpeg = NULL;
     if (out_len != NULL) *out_len = 0;
+    if (__atomic_exchange_n(&s_camera_busy, true, __ATOMIC_ACQUIRE)) {
+        ESP_LOGW(TAG, "Camera is already busy");
+        return ESP_ERR_INVALID_STATE;
+    }
     if (save_to_sd && !storage_sd_is_mounted()) {
         ESP_LOGW(TAG, "Capture cancelled: microSD is not mounted");
+        __atomic_store_n(&s_camera_busy, false, __ATOMIC_RELEASE);
         return ESP_ERR_INVALID_STATE;
     }
 
     esp_err_t err = camera_capture_init();
-    if (err != ESP_OK) return err;
+    if (err != ESP_OK) {
+        __atomic_store_n(&s_camera_busy, false, __ATOMIC_RELEASE);
+        return err;
+    }
 
     camera_fb_t *frame = NULL;
     uint8_t *jpeg = NULL;
@@ -210,6 +219,7 @@ cleanup:
         *out_jpeg = NULL;
         if (out_len != NULL) *out_len = 0;
     }
+    __atomic_store_n(&s_camera_busy, false, __ATOMIC_RELEASE);
     return err;
 }
 
