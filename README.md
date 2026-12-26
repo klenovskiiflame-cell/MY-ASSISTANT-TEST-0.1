@@ -1,10 +1,10 @@
 # MY ASSISTANT — прошивка для LCKFB SZPI ESP32-S3
 
-Проект собственной прошивки для платы LCKFB 实战派 / SZPI ESP32-S3. Это поэтапно собираемая основа будущего голосового AI-компаньона; полноценный облачный ассистент пока не реализован.
+Проект собственной прошивки для платы LCKFB 实战派 / SZPI ESP32-S3. Интеграция с облачным сервисом Xiaozhi и потоковый OPUS audio path добавлены в исходники; аппаратная проверка и cloud vision ещё впереди.
 
 ## Текущий статус
 
-- [x] Базовый проект ESP-IDF 5.4.2 для ESP32-S3.
+- [x] Базовый проект ESP-IDF 5.5.4 для ESP32-S3.
 - [x] Диагностика чипа, версии ESP-IDF, Flash и свободной внутренней памяти.
 - [x] SDMMC 1-bit mount без автоматического форматирования.
 - [x] Создание папок ассистента на SD без удаления пользовательских файлов.
@@ -20,8 +20,10 @@
 - [x] Добавлен GC0308: съёмка по кнопке, JPEG-конвертация и атомарное сохранение в `/sdcard/assistant/photos`; камера возвращается в standby после кадра.
 - [x] Добавлена запись 5 секунд с двух микрофонов ES7210 (48 kHz, 16-bit stereo) в WAV на SD по кнопке RECORD 5S. Добавлен отдельный короткий низкоуровневый тест ES8311: кнопка BEEP включает PA_EN только после инициализации кодека и выключает сразу после тона; звук/уровень требуют аппаратной проверки.
 - [x] ES7210 dual-mic WAV capture and ES8311 low-level speaker self-test are implemented; continuous streaming playback/AEC still pending.
-- [x] Добавлено BLE Wi-Fi provisioning с Security 1, одноразовым случайным PoP и сохранением Wi-Fi credentials в NVS; для первого подключения использовать приложение Espressif ESP BLE Provisioning, имя устройства и код показываются на экране/UART; pairing требует проверки на плате.
-- [ ] WebSocket/Xiaozhi protocol adapter и защищённое подключение к облачному AI.
+- [x] Добавлено BLE Wi-Fi provisioning с Security 1, одноразовым случайным PoP и сохранением Wi-Fi credentials в NVS; для первого подключения использовать приложение Espressif ESP BLE Provisioning; имя устройства и одноразовый код отображаются на экране; код не выводится в UART.
+- [x] Интегрирован официальный компонент Espressif `esp_xiaozhi` 0.2.0: bootstrap/activation, MQTT+UDP или WebSocket transport, события чата.
+- [x] Добавлен OPUS audio pipeline: микрофоны ES7210 → 16 kHz mono Opus uplink; декодирование ответного Opus → ES8311; push-to-talk кнопка TALK.
+- [ ] Подключить снимок GC0308 к Xiaozhi vision endpoint и озвучивание ответа.
 - [x] Добавлен стартовый экран состояния на LVGL 8.3 (CI и проверка на плате ожидаются).
 - [ ] Локальная память, vision и OTA.
 
@@ -66,13 +68,13 @@ SDMMC 1-bit: CLK GPIO47, CMD GPIO48, D0 GPIO21. Ожидается FAT32. Авт
 
 ## Сборка
 
-Локальная установка ESP-IDF не требуется. GitHub Actions использует контейнер Espressif ESP-IDF 5.4.2.
+Локальная установка ESP-IDF не требуется. GitHub Actions использует контейнер Espressif ESP-IDF 5.5.4 (требуется `esp_xiaozhi` >=5.5).
 
 1. Откройте вкладку Actions.
 2. Выберите workflow Build MY ASSISTANT test firmware.
 3. Откройте успешный запуск и скачайте artifact MY_ASSISTANT_TEST_0.1_ESP32-S3.
 
-Локально при наличии ESP-IDF 5.4.2:
+Локально при наличии ESP-IDF 5.5.4:
     idf.py set-target esp32s3
     idf.py build
 
@@ -90,7 +92,9 @@ SDMMC 1-bit: CLK GPIO47, CMD GPIO48, D0 GPIO21. Ожидается FAT32. Авт
 
 - main/app_main.c — диагностика чипа, I2C и SD.
 - main/display.c — инициализация PCA9557/ST7789, тестовый паттерн и передача handles в LVGL.
-- main/app_ui.c — стартовый статусный экран LVGL.
+- main/app_ui.c — статусный экран LVGL и push-to-talk кнопка.
+- main/xiaozhi.c — Xiaozhi bootstrap, активация, события чата и управление audio session.
+- main/audio_stream.cpp — OPUS encode/decode и потоковый ES7210/ES8311 audio path.
 - main/touch.c — read-only диагностика FT6336 и LVGL pointer input по I2C.
 - components/storage/ — SD mount.
 - partitions/partitions.csv — таблица разделов Flash.
@@ -101,4 +105,4 @@ SDMMC 1-bit: CLK GPIO47, CMD GPIO48, D0 GPIO21. Ожидается FAT32. Авт
 
 ## Следующий этап
 
-Следующий этап — полноценный ES8311 streaming playback/AEC и защищённый WebSocket/Xiaozhi transport; Wi-Fi provisioning уже добавлен, но требует аппаратного теста. Камера и IMU уже имеют код bring-up, но нуждаются в аппаратном подтверждении.
+Следующий этап — связать JPEG с vision API Xiaozhi, добавить AEC/VAD и пройти физическую проверку всех каналов. Для первого облачного запуска потребуется Wi-Fi provisioning и активация устройства кодом, который появится на экране. CI подтверждает только компиляцию, не аппаратную работу.
