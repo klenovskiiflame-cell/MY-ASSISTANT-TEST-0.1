@@ -18,8 +18,10 @@
 #include "app_ui.h"
 #include "camera.h"
 #include "esp_heap_caps.h"
-#include "esp_mcp.h"
+#include "esp_mcp_engine.h"
 #include "esp_mcp_tool.h"
+#include "esp_mcp_property.h"
+#include "esp_mcp_data.h"
 #include "esp_xiaozhi_camera.h"
 
 static const char *TAG = "XIAOZHI";
