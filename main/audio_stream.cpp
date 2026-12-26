@@ -6,8 +6,10 @@
 #include <mutex>
 #include <vector>
 #include <cstring>
+#include <new>
 
 #include "driver/i2c_master.h"
+#include "driver/gpio.h"
 #include "driver/i2s_std.h"
 #include "driver/i2s_tdm.h"
 #include "esp_codec_dev.h"
@@ -239,10 +241,12 @@ static void playback_task(void *arg)
                 ESP_LOGE(TAG, "Could not open ES8311 output");
                 continue;
             }
-            if (s_decoder == nullptr) continue;
             std::vector<uint8_t> packet(item.data, item.data + item.length);
             std::vector<int16_t> pcm;
-            if (!s_decoder->Decode(std::move(packet), pcm) || pcm.empty()) continue;
+            {
+                std::lock_guard<std::mutex> lock(s_codec_mutex);
+                if (s_decoder == nullptr || !s_decoder->Decode(std::move(packet), pcm) || pcm.empty()) continue;
+            }
 
             if (s_decoder_rate != AUDIO_BOARD_RATE) {
                 std::vector<int16_t> resampled(s_output_resampler.GetOutputSamples(pcm.size()));
@@ -293,6 +297,7 @@ extern "C" esp_err_t board_audio_stream_init(void)
                 .clk_src = I2S_CLK_SRC_DEFAULT,
                 .sample_rate_hz = AUDIO_BOARD_RATE,
                 .mclk_multiple = I2S_MCLK_MULTIPLE_256,
+                .bclk_div = 8,
             },
             .slot_cfg = I2S_TDM_PHILIPS_SLOT_DEFAULT_CONFIG(
                 I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO,
