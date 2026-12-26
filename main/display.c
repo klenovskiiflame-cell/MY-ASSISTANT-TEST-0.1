@@ -10,6 +10,8 @@
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_vendor.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 
 static const char *TAG = "BOARD_DISPLAY";
 #define PCA9557_ADDR 0x19
@@ -20,6 +22,19 @@ static const char *TAG = "BOARD_DISPLAY";
 #define LCD_LINES_PER_CHUNK 20
 
 static esp_lcd_panel_handle_t s_panel;
+static esp_lcd_panel_io_handle_t s_panel_io;
+static SemaphoreHandle_t s_color_done;
+
+static bool lcd_color_transfer_done(esp_lcd_panel_io_handle_t panel_io,
+                                     esp_lcd_panel_io_event_data_t *edata,
+                                     void *user_ctx)
+{
+    (void)panel_io;
+    (void)edata;
+    BaseType_t high_task_woken = pdFALSE;
+    xSemaphoreGiveFromISR((SemaphoreHandle_t)user_ctx, &high_task_woken);
+    return high_task_woken == pdTRUE;
+}
 
 static esp_err_t pca9557_write(i2c_master_dev_handle_t dev, uint8_t reg, uint8_t value)
 {
@@ -87,19 +102,38 @@ esp_err_t board_display_st7789_test(void)
     const esp_lcd_panel_io_spi_config_t io_config = {
         .cs_gpio_num = GPIO_NUM_NC, /* LCD CS is held low by PCA9557 IO0 */
         .dc_gpio_num = GPIO_NUM_39, .spi_mode = 2, .pclk_hz = 20000000,
-        .trans_queue_depth = 4, .lcd_cmd_bits = 8, .lcd_param_bits = 8,
+        .trans_queue_depth = 1, .lcd_cmd_bits = 8, .lcd_param_bits = 8,
     };
-    esp_lcd_panel_io_handle_t io = NULL;
-    err = esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI3_HOST, &io_config, &io);
+    err = esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI3_HOST, &io_config, &s_panel_io);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "LCD SPI IO creation failed: %s", esp_err_to_name(err));
         spi_bus_free(SPI3_HOST);
         return err;
     }
+    s_color_done = xSemaphoreCreateBinary();
+    if (s_color_done == NULL) {
+        esp_lcd_panel_io_del(s_panel_io);
+        s_panel_io = NULL;
+        spi_bus_free(SPI3_HOST);
+        return ESP_ERR_NO_MEM;
+    }
+    const esp_lcd_panel_io_callbacks_t callbacks = {
+        .on_color_trans_done = lcd_color_transfer_done,
+    };
+    err = esp_lcd_panel_io_register_event_callbacks(s_panel_io, &callbacks, s_color_done);
+    if (err != ESP_OK) {
+        vSemaphoreDelete(s_color_done);
+        s_color_done = NULL;
+        esp_lcd_panel_io_del(s_panel_io);
+        s_panel_io = NULL;
+        spi_bus_free(SPI3_HOST);
+        return err;
+    }
+
     const esp_lcd_panel_dev_config_t panel_config = {
         .reset_gpio_num = GPIO_NUM_NC, .rgb_ele_order = LCD_RGB_ELEMENT_ORDER_RGB, .bits_per_pixel = 16,
     };
-    err = esp_lcd_new_panel_st7789(io, &panel_config, &s_panel);
+    err = esp_lcd_new_panel_st7789(s_panel_io, &panel_config, &s_panel);
     if (err == ESP_OK) err = esp_lcd_panel_reset(s_panel);
     if (err == ESP_OK) err = esp_lcd_panel_init(s_panel);
     if (err == ESP_OK) err = esp_lcd_panel_invert_color(s_panel, true);
@@ -109,7 +143,10 @@ esp_err_t board_display_st7789_test(void)
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "ST7789 initialization failed: %s", esp_err_to_name(err));
         if (s_panel != NULL) { esp_lcd_panel_del(s_panel); s_panel = NULL; }
-        esp_lcd_panel_io_del(io);
+        esp_lcd_panel_io_del(s_panel_io);
+        s_panel_io = NULL;
+        vSemaphoreDelete(s_color_done);
+        s_color_done = NULL;
         spi_bus_free(SPI3_HOST);
         return err;
     }
@@ -131,6 +168,9 @@ esp_err_t board_display_st7789_test(void)
         for (int y = y_start; y < y_end && err == ESP_OK; y += LCD_LINES_PER_CHUNK) {
             err = esp_lcd_panel_draw_bitmap(
                 s_panel, 0, y, LCD_WIDTH, y + LCD_LINES_PER_CHUNK, line_buffer);
+            if (err == ESP_OK && xSemaphoreTake(s_color_done, pdMS_TO_TICKS(1000)) != pdTRUE) {
+                err = ESP_ERR_TIMEOUT;
+            }
         }
     }
     free(line_buffer);
