@@ -159,7 +159,17 @@ void app_main(void)
     if (network_err != ESP_OK) ESP_LOGW(TAG, "Wi-Fi provisioning/network init failed: %s", esp_err_to_name(network_err));
     if (display_err == ESP_OK) {
         esp_err_t ui_err = app_ui_init();
-        if (ui_err != ESP_OK) ESP_LOGE(TAG, "LVGL UI initialization failed: %s", esp_err_to_name(ui_err));
+        if (ui_err != ESP_OK) {
+            ESP_LOGE(TAG, "LVGL UI initialization failed: %s", esp_err_to_name(ui_err));
+        } else {
+            esp_err_t audio_err = board_audio_stream_init();
+            if (audio_err != ESP_OK) {
+                ESP_LOGE(TAG, "Xiaozhi audio pipeline init failed: %s", esp_err_to_name(audio_err));
+            } else {
+                esp_err_t xiaozhi_err = board_xiaozhi_init();
+                if (xiaozhi_err != ESP_OK) ESP_LOGE(TAG, "Xiaozhi bootstrap task failed: %s", esp_err_to_name(xiaozhi_err));
+            }
+        }
     }
     ESP_LOGI(TAG, "Bring-up complete: LVGL, FT6336, camera, IMU, local audio tests, Opus audio streaming and Xiaozhi cloud bootstrap are initialized where hardware is available.");
     ESP_LOGI(TAG, "Capture the serial log and report the LCD result, SD status and detected flash size.");
