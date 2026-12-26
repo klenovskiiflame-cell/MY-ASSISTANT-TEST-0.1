@@ -1,25 +1,27 @@
 # План работ
 
 ## M0 — анализ и фиксация платформы
-- [x] Инвентаризация ZIP: внутри один файл `merged-binary.bin` (10,164,289 bytes), исходников нет.
-- [x] Извлечены строки версии: Xiaozhi 2.6.1; сборка ESP-IDF `v6.1.1-990-gf055aa2808c`.
-- [x] Подтверждены в бинарнике: LichuangDevBoard, ST7789, FT5x06 driver, LVGL, camera path, ES7210/ES8311, Opus, WakeNet/MultiNet, WebSocket, MQTT, MCP, Tavily/Firecrawl tool strings, OTA/assets partition logic.
-- [x] Сверены базовые линии SD/I2C/Expansion с документацией производителя.
+- [x] Инвентаризация исходного ZIP: внутри один файл merged-binary.bin, исходников нет.
+- [x] Извлечены строки версии: Xiaozhi 2.6.1; бинарник собран на ESP-IDF 6.1.1 development snapshot.
+- [x] Подтверждены в бинарнике строки ST7789, FT5x06, LVGL, camera, ES7210/ES8311, Opus, WebSocket, MQTT, MCP и OTA.
+- [x] Сверены основные GPIO дисплея, PCA9557, I2C и SD с документацией LCKFB.
 - [ ] Сверить точную ревизию платы и схему.
 
 ## M1 — аппаратный bring-up
-- [x] Создан каркас ESP-IDF.
+- [x] Создан каркас ESP-IDF 5.4.2 для ESP32-S3.
 - [x] Добавлен безопасный SDMMC 1-bit mount без auto-format.
-- [ ] Собрать проект в целевой версии ESP-IDF.
-- [ ] Проверить serial boot log, flash/PSRAM.
-- [x] Добавить проверенную карту подключений LCD и PCA9557 в docs/BOARD_PINMAP.md.
-- [ ] Проверить I2C scan на физической плате.
-- [ ] Инициализировать PCA9557 и проверить LCD ST7789.
-- [ ] Проверить touch, IMU, camera, audio.
+- [x] Добавлена диагностика чипа, Flash, heap и версии IDF.
+- [x] Добавлено I2C-сканирование без записи в регистры устройств.
+- [x] Добавлена карта GPIO LCD/PCA9557.
+- [x] Добавлен драйверный этап PCA9557 + ST7789 с цветовым тестом (ожидает CI и проверки на плате).
+- [ ] Подтвердить I2C-адреса по UART на физической плате.
+- [ ] Подтвердить отображение тестовых полос на физическом дисплее.
+- [ ] Реализовать и проверить touch.
+- [ ] Проверить IMU, camera и audio отдельно.
 
 ## M2 — базовый ассистент
 - [ ] Wi-Fi provisioning.
-- [ ] Xiaozhi protocol adapter (WebSocket/MQTT).
+- [ ] Xiaozhi-compatible protocol adapter (WebSocket/MQTT).
 - [ ] Audio capture/playback и codec.
 - [ ] Wake word / VAD / AEC tuning.
 - [ ] Облачный STT/LLM/TTS.
