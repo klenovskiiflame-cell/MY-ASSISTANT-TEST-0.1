@@ -18,18 +18,18 @@
 - [x] FT6336 подключён к LVGL pointer input через read-only callback; CI run №29 успешно, физическая проверка координат ещё нужна.
 - [x] Добавлен QMI8658 bring-up: WHO_AM_I, штатная конфигурация акселерометра/гироскопа и чтение первого raw sample.
 - [x] Добавлен GC0308: съёмка по кнопке, JPEG-конвертация и атомарное сохранение в `/sdcard/assistant/photos`; камера возвращается в standby после кадра.
-- [ ] Камера GC0308, аудио ES7210/ES8311, IMU.
+- [ ] Аудиокодеки ES7210/ES8311 и полный audio pipeline.
 - [ ] Wi-Fi provisioning и защищённое подключение к облачному AI.
 - [x] Добавлен стартовый экран состояния на LVGL 8.3 (CI и проверка на плате ожидаются).
 - [ ] Локальная память, vision и OTA.
 
-Сборка с дисплейным тестом подтверждена: [run №15](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52005227136). CI для Pull Request включён и проверен: [run №16](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52005329030). LVGL touch input собрался успешно в [run №29](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52009227129). Камера и IMU добавлены после этого run и ожидают новую CI-проверку. Проверка сборки не равна проверке на физическом устройстве.
+Сборка с дисплейным тестом подтверждена: [run №15](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52005227136). CI для Pull Request включён и проверен: [run №16](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52005329030). LVGL touch input собрался успешно в [run №29](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52009227129). Камера и IMU добавлены после этого run и проходят новую CI-проверку. Проверка сборки не равна проверке на физическом устройстве.
 
 ## Плата и GPIO
 
 Проект ориентирован на ESP32-S3-WROOM-1-N16R8: 16 MB Flash и 8 MB Octal PSRAM. Реальные параметры экземпляра следует подтвердить по UART.
 
-Подробная карта и ограничения: [docs/BOARD_PINMAP.md](docs/BOARD_PINMAP.md). GPIO камеры и аудиотракта сверены с [официальным руководством LCKFB по камере](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/camera.html), [ES7210](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/audio-input-es7210.html) и [ES8311](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/audio-output-es8311.html); до отдельного теста камера остаётся в standby, усилитель выключен.
+Подробная карта и ограничения: [docs/BOARD_PINMAP.md](docs/BOARD_PINMAP.md). GPIO камеры и аудиотракта сверены с [официальным руководством LCKFB по камере](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/camera.html), [ES7210](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/audio-input-es7210.html) и [ES8311](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/audio-output-es8311.html); камера запускается только по кнопке TAKE PHOTO и после кадра возвращается в standby; усилитель остаётся выключенным.
 
 | Функция | GPIO / адрес |
 |---|---|
@@ -99,4 +99,4 @@ SDMMC 1-bit: CLK GPIO47, CMD GPIO48, D0 GPIO21. Ожидается FAT32. Авт
 
 ## Следующий этап
 
-Следующий этап — подтвердить LVGL экран на физической плате, затем проверить ориентацию координат и кнопку TEST TOUCH на физической плате. После этого отдельно проверять камеру, аудиотракт и IMU; только затем подключать Wi-Fi и облачный голосовой цикл.
+Следующий этап — собрать и проверить аудиотракт ES7210/ES8311, затем Wi-Fi provisioning и защищённый облачный транспорт. Камера и IMU уже имеют код bring-up, но нуждаются в аппаратном подтверждении.
