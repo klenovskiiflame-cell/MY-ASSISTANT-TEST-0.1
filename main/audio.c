@@ -105,7 +105,6 @@ esp_err_t board_audio_speaker_test(void)
     bool owns_bus = false;
     i2s_chan_handle_t tx = NULL;
     esp_codec_dev_handle_t codec = NULL;
-    bool pa_enabled = false;
     esp_err_t err = audio_get_i2c_bus(&bus, &owns_bus);
     if (err != ESP_OK) goto cleanup;
 
@@ -175,7 +174,6 @@ esp_err_t board_audio_speaker_test(void)
     /* PA_EN is raised only after codec initialization and only for this short user-requested test. */
     err = set_pa_enabled(bus, true);
     if (err != ESP_OK) goto cleanup;
-    pa_enabled = true;
 
     int16_t pcm[1024 * AUDIO_CHANNELS];
     uint32_t frame_index = 0;
@@ -201,7 +199,7 @@ esp_err_t board_audio_speaker_test(void)
     err = ESP_OK;
 
 cleanup:
-    if (pa_enabled && bus != NULL) set_pa_enabled(bus, false);
+    if (bus != NULL) set_pa_enabled(bus, false);
     if (codec != NULL) {
         esp_codec_dev_close(codec);
         esp_codec_dev_delete(codec);
