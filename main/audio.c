@@ -8,6 +8,7 @@
 
 #include "driver/i2c_master.h"
 #include "driver/i2s_tdm.h"
+#include "driver/i2s_std.h"
 #include "esp_codec_dev.h"
 #include "esp_codec_dev_defaults.h"
 #include "esp_log.h"
@@ -59,6 +60,154 @@ static esp_err_t audio_get_i2c_bus(i2c_master_bus_handle_t *bus, bool *owns_bus)
     };
     err = i2c_new_master_bus(&cfg, bus);
     if (err == ESP_OK) *owns_bus = true;
+    return err;
+}
+
+static esp_err_t set_pa_enabled(i2c_master_bus_handle_t bus, bool enabled)
+{
+    const i2c_device_config_t cfg = {
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = 0x19, .scl_speed_hz = 100000,
+    };
+    i2c_master_dev_handle_t dev = NULL;
+    esp_err_t err = i2c_master_bus_add_device(bus, &cfg, &dev);
+    uint8_t reg = 0x01, value = 0x04;
+    if (err == ESP_OK) err = i2c_master_transmit_receive(dev, &reg, 1, &value, 1, 1000);
+    if (err == ESP_OK) {
+        value = enabled ? (uint8_t)(value | 0x02) : (uint8_t)(value & (uint8_t)~0x02);
+        const uint8_t write_data[] = {0x01, value};
+        err = i2c_master_transmit(dev, write_data, sizeof(write_data), 1000);
+    }
+    if (dev != NULL) {
+        esp_err_t cleanup = i2c_master_bus_rm_device(dev);
+        if (err == ESP_OK) err = cleanup;
+    }
+    return err;
+}
+
+static int16_t triangle_sample(uint32_t frame)
+{
+    const uint32_t phase = (frame * 440U) % AUDIO_SAMPLE_RATE;
+    const int32_t amplitude = 1800;
+    if (phase < AUDIO_SAMPLE_RATE / 4U) {
+        return (int16_t)(-amplitude + (int32_t)(phase * (2U * amplitude)) / (AUDIO_SAMPLE_RATE / 4U));
+    }
+    if (phase < 3U * AUDIO_SAMPLE_RATE / 4U) {
+        return (int16_t)(amplitude - (int32_t)((phase - AUDIO_SAMPLE_RATE / 4U) * (2U * amplitude)) /
+                         (AUDIO_SAMPLE_RATE / 2U));
+    }
+    return (int16_t)(-amplitude + (int32_t)((phase - 3U * AUDIO_SAMPLE_RATE / 4U) * (2U * amplitude)) /
+                     (AUDIO_SAMPLE_RATE / 4U));
+}
+
+esp_err_t board_audio_speaker_test(void)
+{
+    i2c_master_bus_handle_t bus = NULL;
+    bool owns_bus = false;
+    i2s_chan_handle_t tx = NULL;
+    esp_codec_dev_handle_t codec = NULL;
+    bool pa_enabled = false;
+    esp_err_t err = audio_get_i2c_bus(&bus, &owns_bus);
+    if (err != ESP_OK) goto cleanup;
+
+    const i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(AUDIO_I2S_PORT, I2S_ROLE_MASTER);
+    err = i2s_new_channel(&chan_cfg, &tx, NULL);
+    if (err != ESP_OK) goto cleanup;
+    const i2s_std_config_t std_cfg = {
+        .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(AUDIO_SAMPLE_RATE),
+        .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
+        .gpio_cfg = {
+            .mclk = GPIO_NUM_38, .bclk = GPIO_NUM_14, .ws = GPIO_NUM_13,
+            .dout = GPIO_NUM_45, .din = GPIO_NUM_NC,
+            .invert_flags = {.mclk_inv = false, .bclk_inv = false, .ws_inv = false},
+        },
+    };
+    i2s_std_config_t std_cfg_mutable = std_cfg;
+    std_cfg_mutable.clk_cfg.mclk_multiple = I2S_MCLK_MULTIPLE_256;
+    err = i2s_channel_init_std_mode(tx, &std_cfg_mutable);
+    if (err != ESP_OK) goto cleanup;
+
+    audio_codec_i2c_cfg_t i2c_cfg = {
+        .port = AUDIO_I2C_PORT, .addr = 0x18, .bus_handle = bus,
+    };
+    const audio_codec_ctrl_if_t *ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
+    if (ctrl_if == NULL) { err = ESP_FAIL; goto cleanup; }
+    audio_codec_i2s_cfg_t data_cfg = {
+        .port = AUDIO_I2S_PORT, .rx_handle = NULL, .tx_handle = tx,
+    };
+    const audio_codec_data_if_t *data_if = audio_codec_new_i2s_data(&data_cfg);
+    if (data_if == NULL) { err = ESP_FAIL; goto cleanup; }
+    es8311_codec_cfg_t codec_cfg = {
+        .ctrl_if = ctrl_if,
+        .gpio_if = audio_codec_new_gpio(),
+        .codec_mode = ESP_CODEC_DEV_WORK_MODE_DAC,
+        .pa_pin = -1,
+        .pa_reverted = false,
+        .master_mode = false,
+        .use_mclk = true,
+        .digital_mic = false,
+        .invert_mclk = false,
+        .invert_sclk = false,
+        .no_dac_ref = false,
+        .mclk_div = I2S_MCLK_MULTIPLE_256,
+    };
+    const audio_codec_if_t *codec_if = es8311_codec_new(&codec_cfg);
+    if (codec_if == NULL) { err = ESP_FAIL; goto cleanup; }
+    esp_codec_dev_cfg_t dev_cfg = {
+        .dev_type = ESP_CODEC_DEV_TYPE_OUT, .codec_if = codec_if, .data_if = data_if,
+    };
+    codec = esp_codec_dev_new(&dev_cfg);
+    if (codec == NULL) { err = ESP_ERR_NO_MEM; goto cleanup; }
+    esp_codec_dev_sample_info_t sample_cfg = {
+        .bits_per_sample = AUDIO_BITS, .channel = AUDIO_CHANNELS, .channel_mask = 0x03,
+        .sample_rate = AUDIO_SAMPLE_RATE, .mclk_multiple = I2S_MCLK_MULTIPLE_256,
+    };
+    if (esp_codec_dev_open(codec, &sample_cfg) != ESP_CODEC_DEV_OK) {
+        ESP_LOGE(TAG, "ES8311 open failed");
+        err = ESP_FAIL;
+        goto cleanup;
+    }
+    if (esp_codec_dev_set_out_vol(codec, 20) != ESP_CODEC_DEV_OK ||
+        esp_codec_dev_set_out_mute(codec, false) != ESP_CODEC_DEV_OK) {
+        err = ESP_FAIL;
+        goto cleanup;
+    }
+
+    /* PA_EN is raised only after codec initialization and only for this short user-requested test. */
+    err = set_pa_enabled(bus, true);
+    if (err != ESP_OK) goto cleanup;
+    pa_enabled = true;
+
+    int16_t pcm[1024 * AUDIO_CHANNELS];
+    uint32_t frame_index = 0;
+    const uint32_t total_frames = AUDIO_SAMPLE_RATE;
+    ESP_LOGI(TAG, "ES8311 low-level speaker test: 440 Hz, low amplitude, 1 second");
+    while (frame_index < total_frames) {
+        size_t frames = 1024;
+        if (frames > total_frames - frame_index) frames = total_frames - frame_index;
+        for (size_t i = 0; i < frames; ++i) {
+            const int16_t sample = triangle_sample(frame_index + (uint32_t)i);
+            pcm[2*i] = sample;
+            pcm[2*i+1] = sample;
+        }
+        size_t bytes_written = 0;
+        err = i2s_channel_write(tx, pcm, frames * AUDIO_CHANNELS * sizeof(int16_t),
+                                &bytes_written, pdMS_TO_TICKS(1000));
+        if (err != ESP_OK || bytes_written == 0) {
+            if (err == ESP_OK) err = ESP_FAIL;
+            goto cleanup;
+        }
+        frame_index += (uint32_t)(bytes_written / (AUDIO_CHANNELS * sizeof(int16_t)));
+    }
+    err = ESP_OK;
+
+cleanup:
+    if (pa_enabled && bus != NULL) set_pa_enabled(bus, false);
+    if (codec != NULL) {
+        esp_codec_dev_close(codec);
+        esp_codec_dev_delete(codec);
+    }
+    if (tx != NULL) i2s_del_channel(tx);
+    if (owns_bus && bus != NULL) i2c_del_master_bus(bus);
     return err;
 }
 
