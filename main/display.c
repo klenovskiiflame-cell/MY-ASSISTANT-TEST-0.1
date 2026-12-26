@@ -127,7 +127,11 @@ esp_err_t board_display_st7789_test(void)
     for (size_t band = 0; band < 3 && err == ESP_OK; ++band) {
         for (size_t i = 0; i < LCD_WIDTH * LCD_LINES_PER_CHUNK; ++i) line_buffer[i] = colors[band];
         const int y_start = (int)(band * (LCD_HEIGHT / 3));
-        err = esp_lcd_panel_draw_bitmap(s_panel, 0, y_start, LCD_WIDTH, y_start + (LCD_HEIGHT / 3), line_buffer);
+        const int y_end = y_start + (LCD_HEIGHT / 3);
+        for (int y = y_start; y < y_end && err == ESP_OK; y += LCD_LINES_PER_CHUNK) {
+            err = esp_lcd_panel_draw_bitmap(
+                s_panel, 0, y, LCD_WIDTH, y + LCD_LINES_PER_CHUNK, line_buffer);
+        }
     }
     free(line_buffer);
     if (err == ESP_OK) ESP_LOGI(TAG, "ST7789 initialized; RGB test bands sent (blue/green/red)");
