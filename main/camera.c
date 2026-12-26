@@ -18,16 +18,25 @@
 
 static const char *TAG = "BOARD_CAMERA";
 static i2c_master_bus_handle_t s_camera_bus;
+static bool s_camera_owns_bus;
 
 static esp_err_t camera_sccb_bus_start(void)
 {
     if (s_camera_bus != NULL) return ESP_OK;
+    /* Reuse the live FT6336 bus when present; otherwise create a temporary bus. */
+    esp_err_t err = i2c_master_get_bus_handle(I2C_NUM_0, &s_camera_bus);
+    if (err == ESP_OK) {
+        s_camera_owns_bus = false;
+        return ESP_OK;
+    }
     const i2c_master_bus_config_t cfg = {
-        .i2c_port = I2C_NUM_1, .sda_io_num = GPIO_NUM_1, .scl_io_num = GPIO_NUM_2,
+        .i2c_port = I2C_NUM_0, .sda_io_num = GPIO_NUM_1, .scl_io_num = GPIO_NUM_2,
         .clk_source = I2C_CLK_SRC_DEFAULT, .glitch_ignore_cnt = 7,
         .flags.enable_internal_pullup = true,
     };
-    return i2c_new_master_bus(&cfg, &s_camera_bus);
+    err = i2c_new_master_bus(&cfg, &s_camera_bus);
+    if (err == ESP_OK) s_camera_owns_bus = true;
+    return err;
 }
 
 static esp_err_t camera_set_power(bool enabled)
@@ -49,10 +58,11 @@ static esp_err_t camera_set_power(bool enabled)
 
 static void camera_sccb_bus_stop(void)
 {
-    if (s_camera_bus != NULL) {
+    if (s_camera_bus != NULL && s_camera_owns_bus) {
         i2c_del_master_bus(s_camera_bus);
-        s_camera_bus = NULL;
     }
+    s_camera_bus = NULL;
+    s_camera_owns_bus = false;
 }
 
 static esp_err_t camera_capture_init(void)
@@ -82,7 +92,7 @@ static esp_err_t camera_capture_init(void)
         .fb_count = 1,
         .fb_location = CAMERA_FB_IN_PSRAM,
         .grab_mode = CAMERA_GRAB_WHEN_EMPTY,
-        .sccb_i2c_port = I2C_NUM_1,
+        .sccb_i2c_port = I2C_NUM_0,
     };
 
     err = esp_camera_init(&cfg);
