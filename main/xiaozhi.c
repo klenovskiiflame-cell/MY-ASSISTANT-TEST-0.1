@@ -358,6 +358,7 @@ static void xiaozhi_bootstrap_task(void *arg)
 
     err = esp_xiaozhi_chat_init(&config, &s_chat);
     if (err == ESP_OK) {
+        board_audio_stream_set_chat_handle(s_chat);
         err = esp_event_handler_register(ESP_XIAOZHI_CHAT_EVENTS, ESP_EVENT_ANY_ID,
                                          xiaozhi_system_event, NULL);
     }
@@ -375,9 +376,7 @@ static void xiaozhi_bootstrap_task(void *arg)
         return;
     }
 
-    board_audio_stream_set_chat_handle(s_chat);
-    atomic_store(&s_ready, true);
-    set_status("XIAOZHI READY - HOLD TALK");
+    set_status("XIAOZHI CONNECTING");
     vTaskDelete(NULL);
 }
 
