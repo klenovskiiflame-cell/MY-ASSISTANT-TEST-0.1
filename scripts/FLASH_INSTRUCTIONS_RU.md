@@ -2,12 +2,12 @@
 
 ## Готовый артефакт
 
-Последний успешный CI run: [№69](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52015782608). Он собрал commit `f8790968c9a0e0080aed68faa3a300c5edd1b3db` и загрузил artifact `MY_ASSISTANT_TEST_0.1_ESP32-S3`.
+Последний успешный CI run: [№69](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52016902609). Он собрал commit `f8086e4494f4271e04395185b34a5699a8458561` и загрузил artifact `MY_ASSISTANT_TEST_0.1_ESP32-S3`.
 
-1. Откройте страницу run №69 и внизу найдите **Artifacts**.
+1. Откройте страницу run №70 и внизу найдите **Artifacts**.
 2. Скачайте `MY_ASSISTANT_TEST_0.1_ESP32-S3` и распакуйте ZIP.
 3. Внутри находится единый файл `MY_ASSISTANT_TEST_0.1_merged.bin`.
-4. SHA-256 ZIP-артефакта (по данным GitHub): `75197cd77be30a5e8c43fded15a764083d5e6ce08e6294ffb5a598b6fa186698`. Это digest ZIP-артефакта, не отдельного BIN.
+4. SHA-256 ZIP-артефакта (по данным GitHub): `ac18d0e437e1f42dc236898fefbd2499011ecd09e6c840e2a3de506290b74e85`. Это digest ZIP-артефакта, не отдельного BIN.
 
 ## Совместимость и адрес записи
 
