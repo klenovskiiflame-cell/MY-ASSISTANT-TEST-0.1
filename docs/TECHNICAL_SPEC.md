@@ -1,6 +1,6 @@
 # Техническое задание — MY ASSISTANT
 
-Версия документа: 0.1 / 26.12.2026
+Версия документа: 0.2 / 27.12.2026
 
 ## 1. Цель
 
@@ -28,15 +28,19 @@
 - Full-duplex/half-duplex режимы в зависимости от качества AEC.
 - Wake word и push-to-talk.
 - VAD, шумоподавление и echo cancellation — включать только после аудиотестов.
-- Передача аудио на сервер по защищённому каналу. Secure BLE Wi-Fi provisioning (Security 1 + random PoP) добавлен; credentials сохраняются в NVS без автоматического стирания.
+- Передача аудио на Xiaozhi через `espressif/esp_xiaozhi` 0.2.0 по MQTT+UDP или WebSocket; компонент выполняет bootstrap/activation и управляет chat session.
+- Uplink: ES7210, 24 kHz stereo capture → downmix/resample → 16 kHz mono OPUS, 60 ms frames. Downlink: negotiated OPUS → PCM → ES8311 24 kHz output.
+- Push-to-talk через удержание TALK. Микрофонный I2S read запускается только при открытой audio session и нажатой кнопке. PA_EN включается только на время TTS playback.
+- Secure BLE Wi-Fi provisioning (Security 1 + random PoP) добавлен; credentials сохраняются в NVS без автоматического стирания.
 - Облачные STT/LLM/TTS с конфигурируемым провайдером.
 - Переподключение, таймауты, индикация статуса и безопасный fallback.
 
 ### F-02 Совместимость с Xiaozhi
 
-- Исследовать протокол оригинальной v2.6.1 по строкам и доступным открытым исходникам.
-- Реализовать совместимый transport/protocol adapter (WebSocket/MQTT) без копирования закрытых бинарных частей.
-- Сохранить MCP tool calling там, где это допускает сервер.
+- Используется официальный открытый компонент Espressif `esp_xiaozhi` 0.2.0 (ESP-IDF >=5.5), а не самописная реализация wire-протокола.
+- Bootstrap URL по умолчанию: `https://api.tenclass.net/xiaozhi/ota/`; серверные transport settings сохраняются компонентом в NVS.
+- Устройство получает activation code, показывает его на LCD и опрашивает activation endpoint; после активации запускается chat session. Для activation v2 с signing challenge нужен board-specific HMAC key provider и пока не реализован.
+- Audio transport использует OPUS; codec encode/decode находится в приложении, протокол — в `esp_xiaozhi`. MCP camera/vision tool пока не подключён.
 
 ### F-03 UI
 
@@ -59,8 +63,7 @@
 ### F-05 Vision
 
 - Снимок с GC0308 по кнопке реализован: камера выводится из standby только на время захвата, JPEG сохраняется атомарно на SD, затем камера возвращается в standby. Cloud vision endpoint ещё не подключён.
-- JPEG или поддерживаемый формат, ограничение размера и проверка свободной PSRAM.
-- Передача снимка в облачную vision-модель по TLS.
+- JPEG capture and SD save реализованы; передача в cloud vision endpoint Xiaozhi и обработка ответа ещё не реализованы.
 - Пользовательский opt-in; индикатор камеры; никаких скрытых постоянных снимков.
 - Сохранение снимка на SD только по настройке/команде.
 
@@ -108,7 +111,7 @@
 
 ## 6. Внешние зависимости
 
-- ESP-IDF toolchain.
+- ESP-IDF 5.5.4 toolchain (обновлён с 5.4.2 ради официального `esp_xiaozhi` компонента, который требует IDF >=5.5).
 - BSP/drivers: esp_lcd ST7789, LVGL, esp_camera, ES7210/ES8311 codec, QMI8658, touch driver.
 - Сервер: Xiaozhi-compatible endpoint или собственный gateway; STT/LLM/TTS/vision providers.
 - Лицензии сторонних компонентов проверяются до включения в релиз.

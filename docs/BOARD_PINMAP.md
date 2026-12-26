@@ -83,7 +83,7 @@ GPIO46 одновременно является strap pin ESP32-S3; он зан
 | I2C SDA / SCL | общая I2C GPIO1 / GPIO2 |
 | Усилитель PA_EN | PCA9557 IO1 |
 
-ES7210 использует TDM receive; ES8311 — standard I2S transmit. PA_EN должен оставаться LOW до отдельной проверки кодека и контролируемого теста динамика. Не запускать playback автоматически.
+ES7210 использует TDM receive; ES8311 — standard I2S transmit. Поток Xiaozhi использует I2S0, 24 kHz hardware rate; input downmix/resample to 16 kHz mono Opus, output decodes negotiated Opus rate to 24 kHz. Локальные тесты записи/сигнала используют I2S1, чтобы не конфликтовать с persistent streaming channels. PA_EN остаётся LOW до прихода TTS audio и выключается после TTS stop. Аппаратная проверка clocking/слотов обязательна.
 
 ## Безопасность при разработке
 - Не менять GPIO назначения по догадке.

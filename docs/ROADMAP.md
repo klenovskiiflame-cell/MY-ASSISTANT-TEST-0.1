@@ -8,7 +8,7 @@
 - [ ] Сверить точную ревизию платы и схему.
 
 ## M1 — аппаратный bring-up
-- [x] Создан каркас ESP-IDF 5.4.2 для ESP32-S3.
+- [x] Создан каркас ESP-IDF 5.5.4 для ESP32-S3.
 - [x] Добавлен безопасный SDMMC 1-bit mount без auto-format.
 - [x] Добавлена диагностика чипа, Flash, heap и версии IDF.
 - [x] Добавлено I2C-сканирование без записи в регистры устройств.
@@ -26,9 +26,12 @@
 
 ## M2 — базовый ассистент
 - [x] Secure BLE Wi-Fi provisioning (Security 1 / random PoP / NVS credentials); hardware validation pending.
-- [ ] Xiaozhi-compatible protocol adapter (WebSocket/MQTT) and cloud endpoint configuration.
+- [x] Подключён Espressif `esp_xiaozhi` 0.2.0: cloud bootstrap, activation, MQTT+UDP/WebSocket session transport.
+- [x] Добавлен OPUS uplink/downlink pipeline и push-to-talk; аппаратная проверка ожидается.
+- [ ] Подключить GC0308 capture к Xiaozhi vision API и обработать ответ.
 - [x] ES7210 dual-mic capture + WAV-to-SD action.
-- [ ] ES8311 playback, PA enable sequencing and AEC.
+- [x] ES8311 streaming playback с управлением PA_EN по TTS-событиям; аппаратная проверка ожидается.
+- [ ] AEC/VAD tuning and full-duplex audio.
 - [ ] Wake word / VAD / AEC tuning.
 - [ ] Облачный STT/LLM/TTS.
 
@@ -37,7 +40,8 @@
 - [x] Camera capture + локальное сохранение JPEG на SD (cloud vision ещё не подключён).
 - [ ] Motion gestures.
 - [x] ES7210 WAV recorder and short ES8311 speaker self-test.
-- [ ] Streaming audio player, AEC and VAD.
+- [x] Streaming OPUS player and microphone uplink added.
+- [ ] AEC and VAD.
 
 ## M4 — расширение и релиз
 - [ ] MCP tools, Home Assistant gateway.
