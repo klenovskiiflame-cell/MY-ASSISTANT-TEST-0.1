@@ -24,7 +24,7 @@ static void log_device_info(void)
     uint32_t flash_size = 0;
     esp_chip_info(&chip);
     ESP_LOGI(TAG, "========================================");
-    ESP_LOGI(TAG, "MY ASSISTANT - LVGL DISPLAY + TOUCH DIAGNOSTICS 0.5");
+    ESP_LOGI(TAG, "MY ASSISTANT - LVGL DISPLAY + FT6336 TOUCH INPUT 0.6");
     ESP_LOGI(TAG, "Chip: ESP32-S3, revision %d, cores=%d", chip.revision, chip.cores);
     ESP_LOGI(TAG, "Features: WiFi%s%s%s",
              (chip.features & CHIP_FEATURE_BT) ? ", Bluetooth" : "",
@@ -153,6 +153,6 @@ void app_main(void)
         if (ui_err != ESP_OK) ESP_LOGE(TAG, "LVGL UI initialization failed: %s", esp_err_to_name(ui_err));
     }
     sd_non_destructive_test();
-    ESP_LOGI(TAG, "Hardware test complete. LVGL status UI is enabled; FT6336 remains read-only diagnostic.");
+    ESP_LOGI(TAG, "Hardware test complete. LVGL status UI is enabled; FT6336 is registered as a read-only LVGL pointer input when detected.");
     ESP_LOGI(TAG, "Capture the serial log and report the LCD result, SD status and detected flash size.");
 }
