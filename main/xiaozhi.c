@@ -16,17 +16,95 @@
 #include "network.h"
 #include "audio_stream.h"
 #include "app_ui.h"
+#include "camera.h"
+#include "esp_heap_caps.h"
+#include "esp_mcp.h"
+#include "esp_mcp_tool.h"
+#include "esp_xiaozhi_camera.h"
 
 static const char *TAG = "XIAOZHI";
 static esp_xiaozhi_chat_handle_t s_chat;
 static atomic_bool s_ready;
 static atomic_bool s_talk_requested;
 static atomic_bool s_channel_task_busy;
+static esp_xiaozhi_camera_handle_t *s_camera_explain;
 
 static void set_status(const char *status)
 {
     ESP_LOGI(TAG, "%s", status);
     app_ui_set_ai_status(status);
+}
+
+static esp_mcp_value_t camera_take_photo_callback(const esp_mcp_property_list_t *properties)
+{
+    const char *question = esp_mcp_property_list_get_property_string(properties, "question");
+    if (question == NULL || question[0] == '\0') question = "What is in front of me?";
+    if (s_chat == 0) return esp_mcp_value_create_bool(false);
+
+    char vision_url[512] = {0};
+    char vision_token[512] = {0};
+    esp_err_t err = esp_xiaozhi_chat_get_request_vision(
+        s_chat, NULL, vision_url, sizeof(vision_url), vision_token, sizeof(vision_token));
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Xiaozhi vision endpoint unavailable: %s", esp_err_to_name(err));
+        app_ui_set_ai_status("VISION SERVICE NOT CONFIGURED");
+        return esp_mcp_value_create_bool(false);
+    }
+
+    if (s_camera_explain == NULL) {
+        const esp_xiaozhi_camera_config_t camera_config = {
+            .explain_url = vision_url,
+            .explain_token = vision_token[0] != '\0' ? vision_token : NULL,
+        };
+        err = esp_xiaozhi_camera_create(&camera_config, &s_camera_explain);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "Could not create Xiaozhi vision client: %s", esp_err_to_name(err));
+            return esp_mcp_value_create_bool(false);
+        }
+    } else {
+        err = esp_xiaozhi_camera_set_explain_url(
+            s_camera_explain, vision_url, vision_token[0] != '\0' ? vision_token : NULL);
+        if (err != ESP_OK) return esp_mcp_value_create_bool(false);
+    }
+
+    app_ui_set_ai_status("CAMERA CAPTURING");
+    uint8_t *jpeg_data = NULL;
+    size_t jpeg_len = 0;
+    err = board_camera_capture_jpeg(&jpeg_data, &jpeg_len);
+    if (err != ESP_OK || jpeg_data == NULL || jpeg_len == 0) {
+        ESP_LOGE(TAG, "Camera capture for vision failed: %s", esp_err_to_name(err));
+        app_ui_set_ai_status("CAMERA CAPTURE FAILED");
+        board_camera_free_jpeg(jpeg_data);
+        return esp_mcp_value_create_bool(false);
+    }
+
+    const esp_xiaozhi_camera_frame_t frame = {
+        .data = jpeg_data,
+        .len = jpeg_len,
+    };
+    char *response = (char *)heap_caps_calloc(1, 4096, MALLOC_CAP_8BIT);
+    if (response == NULL) {
+        board_camera_free_jpeg(jpeg_data);
+        return esp_mcp_value_create_bool(false);
+    }
+
+    size_t response_len = 0;
+    app_ui_set_ai_status("UPLOADING PHOTO");
+    err = esp_xiaozhi_camera_explain(
+        s_camera_explain, &frame, question, response, 4096, &response_len);
+    board_camera_free_jpeg(jpeg_data);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Xiaozhi vision request failed: %s", esp_err_to_name(err));
+        app_ui_set_ai_status("VISION REQUEST FAILED");
+        free(response);
+        return esp_mcp_value_create_bool(false);
+    }
+
+    response[response_len < 4096 ? response_len : 4095] = '\0';
+    esp_mcp_value_t result = esp_mcp_value_create_string(response);
+    free(response);
+    app_ui_set_ai_status("VISION RESPONSE RECEIVED");
+    return result;
 }
 
 static void xiaozhi_audio_callback(const uint8_t *data, int len, void *ctx)
@@ -247,10 +325,32 @@ static void xiaozhi_bootstrap_task(void *arg)
         }
     }
 
+    esp_mcp_t *mcp = NULL;
+    esp_err_t mcp_err = esp_mcp_create(&mcp);
+    if (mcp_err == ESP_OK && mcp != NULL) {
+        esp_mcp_tool_t *camera_tool = esp_mcp_tool_create(
+            "self.camera.take_photo",
+            "Take and upload a photo only when the user explicitly asks what the camera sees; return a natural-language description.",
+            camera_take_photo_callback);
+        if (camera_tool != NULL) {
+            esp_mcp_property_t *question_property = esp_mcp_property_create_with_string(
+                "question", "Describe the scene and important objects.");
+            if (question_property != NULL) esp_mcp_tool_add_property(camera_tool, question_property);
+            esp_mcp_add_tool(mcp, camera_tool);
+        } else {
+            ESP_LOGW(TAG, "Could not register camera vision MCP tool");
+        }
+    } else {
+        ESP_LOGW(TAG, "MCP engine unavailable; starting Xiaozhi without camera vision tool");
+        mcp = NULL;
+    }
+
     esp_xiaozhi_chat_config_t config = ESP_XIAOZHI_CHAT_DEFAULT_CONFIG();
     config.audio_type = ESP_XIAOZHI_CHAT_AUDIO_TYPE_OPUS;
     config.audio_callback = xiaozhi_audio_callback;
     config.event_callback = xiaozhi_event_callback;
+    config.mcp_engine = mcp;
+    config.owns_mcp_engine = (mcp != NULL);
     config.has_mqtt_config = info.has_mqtt_config;
     config.has_websocket_config = info.has_websocket_config;
 
