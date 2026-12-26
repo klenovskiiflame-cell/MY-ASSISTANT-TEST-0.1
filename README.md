@@ -19,7 +19,7 @@
 - [x] Добавлен QMI8658 bring-up: WHO_AM_I, штатная конфигурация акселерометра/гироскопа и чтение первого raw sample.
 - [x] Добавлен GC0308: съёмка по кнопке, JPEG-конвертация и атомарное сохранение в `/sdcard/assistant/photos`; камера возвращается в standby после кадра.
 - [x] Добавлена запись 5 секунд с двух микрофонов ES7210 (48 kHz, 16-bit stereo) в WAV на SD по кнопке RECORD 5S. Добавлен отдельный короткий низкоуровневый тест ES8311: кнопка BEEP включает PA_EN только после инициализации кодека и выключает сразу после тона; звук/уровень требуют аппаратной проверки.
-- [ ] Аудиокодеки ES7210/ES8311 и полный audio pipeline.
+- [x] ES7210 dual-mic WAV capture and ES8311 low-level speaker self-test are implemented; continuous streaming playback/AEC still pending.
 - [x] Добавлено BLE Wi-Fi provisioning с Security 1, одноразовым случайным PoP и сохранением Wi-Fi credentials в NVS; для первого подключения использовать приложение Espressif ESP BLE Provisioning, имя устройства и код показываются на экране/UART; pairing требует проверки на плате.
 - [ ] WebSocket/Xiaozhi protocol adapter и защищённое подключение к облачному AI.
 - [x] Добавлен стартовый экран состояния на LVGL 8.3 (CI и проверка на плате ожидаются).
