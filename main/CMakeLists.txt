@@ -1,9 +1,12 @@
+
 idf_component_register(
-    SRCS "storage.c"
-    INCLUDE_DIRS "include"
+    SRCS
+        "app_main.c"
+    INCLUDE_DIRS
+        "."
     REQUIRES
-        fatfs
-        sdmmc
-        esp_driver_sdmmc
-        esp_driver_gpio
+        storage
+        esp_system
+        log
+        spi_flash
 )
