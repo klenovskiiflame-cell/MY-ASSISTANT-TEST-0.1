@@ -159,6 +159,6 @@ void app_main(void)
         esp_err_t ui_err = app_ui_init();
         if (ui_err != ESP_OK) ESP_LOGE(TAG, "LVGL UI initialization failed: %s", esp_err_to_name(ui_err));
     }
-    ESP_LOGI(TAG, "Hardware test complete. LVGL status UI is enabled; FT6336 is registered as a read-only LVGL pointer input when detected.");
+    ESP_LOGI(TAG, "Bring-up complete: LVGL, touch, camera, IMU, mic recording and Wi-Fi provisioning modules are enabled where hardware is detected.");
     ESP_LOGI(TAG, "Capture the serial log and report the LCD result, SD status and detected flash size.");
 }
