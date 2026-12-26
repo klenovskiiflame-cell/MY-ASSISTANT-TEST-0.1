@@ -17,7 +17,8 @@
 - [x] Добавлена безопасная диагностика FT6336: чтение ID и опрос координат без записи конфигурации (ожидает проверки на плате).
 - [ ] Камера GC0308, аудио ES7210/ES8311, IMU.
 - [ ] Wi-Fi provisioning и защищённое подключение к облачному AI.
-- [x] Добавлен стартовый экран состояния на LVGL 8.3 (CI и проверка на плате ожидаются).\n- [ ] Локальная память, vision и OTA.
+- [x] Добавлен стартовый экран состояния на LVGL 8.3 (CI и проверка на плате ожидаются).
+- [ ] Локальная память, vision и OTA.
 
 Сборка с дисплейным тестом подтверждена: [run №15](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52005227136). CI для Pull Request включён и проверен: [run №16](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52005329030). Проверка сборки не равна проверке на физическом устройстве.
 
@@ -83,7 +84,8 @@ SDMMC 1-bit: CLK GPIO47, CMD GPIO48, D0 GPIO21. Ожидается FAT32. Авт
 ## Структура
 
 - main/app_main.c — диагностика чипа, I2C и SD.
-- main/display.c — инициализация PCA9557/ST7789, тестовый паттерн и передача handles в LVGL.\n- main/app_ui.c — стартовый статусный экран LVGL.
+- main/display.c — инициализация PCA9557/ST7789, тестовый паттерн и передача handles в LVGL.
+- main/app_ui.c — стартовый статусный экран LVGL.
 - main/touch.c — read-only диагностика FT6336 по I2C.
 - components/storage/ — SD mount.
 - partitions/partitions.csv — таблица разделов Flash.
