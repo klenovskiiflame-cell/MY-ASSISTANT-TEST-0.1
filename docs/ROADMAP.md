@@ -20,7 +20,9 @@
 - [x] Добавлена read-only диагностика FT6336: chip/vendor ID и опрос точек без reset/INT (ожидает CI и теста на плате).
 - [x] Добавить LVGL 8.3 / esp_lvgl_port 1.4 и стартовый экран состояния (ожидает CI и проверки на плате).
 - [x] Подключить FT6336 к LVGL pointer input собственным read-only I2C callback без записи конфигурации (CI run №25 успешно; проверка координат на плате ожидается).
-- [ ] Проверить IMU, camera и audio отдельно.
+- [x] Добавить QMI8658 init и получение первого акселерометрического/гироскопического sample; ждёт аппаратного подтверждения.
+- [x] Добавить on-demand GC0308 capture и сохранение JPEG на SD; ждёт аппаратного подтверждения.
+- [ ] Проверить аудиокодеки ES7210/ES8311 и аудиотракт на плате.
 
 ## M2 — базовый ассистент
 - [ ] Wi-Fi provisioning.
@@ -31,7 +33,7 @@
 
 ## M3 — локальная функциональность
 - [ ] SD directory manager, JSONL conversation log, notes.
-- [ ] Camera capture + cloud vision.
+- [x] Camera capture + локальное сохранение JPEG на SD (cloud vision ещё не подключён).
 - [ ] Motion gestures.
 - [ ] Audio recorder/player.
 
