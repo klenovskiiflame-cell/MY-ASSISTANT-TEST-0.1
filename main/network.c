@@ -125,8 +125,7 @@ esp_err_t board_network_init(void)
     } else {
         make_provisioning_credentials();
         s_provisioning = true;
-        ESP_LOGI(TAG, "First boot: secure BLE provisioning; device=%s, proof-of-possession=%s",
-                 s_service_name, s_pop);
+        ESP_LOGI(TAG, "First boot: secure BLE provisioning started; device=%s", s_service_name);
 
         const char *pop = s_pop;
         wifi_prov_security1_params_t *sec_params = (wifi_prov_security1_params_t *)pop;
