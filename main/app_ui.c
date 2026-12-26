@@ -2,6 +2,9 @@
 
 #include "display.h"
 #include "touch.h"
+#include "camera.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
 #include "lvgl.h"
@@ -13,6 +16,30 @@
 static const char *TAG = "APP_UI";
 static lv_disp_t *s_display;
 static lv_obj_t *s_touch_feedback;
+static lv_obj_t *s_camera_feedback;
+
+static void camera_capture_task(void *arg)
+{
+    (void)arg;
+    esp_err_t err = board_camera_capture_to_sd();
+    if (lvgl_port_lock(10000)) {
+        if (s_camera_feedback != NULL) {
+            lv_label_set_text(s_camera_feedback, err == ESP_OK ? "PHOTO SAVED TO SD" : "CAMERA / SD ERROR");
+        }
+        lvgl_port_unlock();
+    }
+    vTaskDelete(NULL);
+}
+
+static void camera_button_event(lv_event_t *event)
+{
+    if (lv_event_get_code(event) == LV_EVENT_CLICKED) {
+        if (s_camera_feedback != NULL) lv_label_set_text(s_camera_feedback, "CAPTURING...");
+        if (xTaskCreate(camera_capture_task, "camera_capture", 8192, NULL, 5, NULL) != pdPASS && s_camera_feedback != NULL) {
+            lv_label_set_text(s_camera_feedback, "TASK START FAILED");
+        }
+    }
+}
 
 static void touch_test_button_event(lv_event_t *event)
 {
@@ -106,8 +133,21 @@ esp_err_t app_ui_init(void)
     lv_label_set_text(button_label, "TEST TOUCH");
     lv_obj_center(button_label);
 
+    s_camera_feedback = lv_label_create(screen);
+    lv_label_set_text(s_camera_feedback, "CAMERA: STANDBY");
+    lv_obj_set_style_text_color(s_camera_feedback, lv_color_hex(0x63D6C5), LV_PART_MAIN);
+    lv_obj_align(s_camera_feedback, LV_ALIGN_CENTER, 0, 76);
+
+    lv_obj_t *camera_button = lv_btn_create(screen);
+    lv_obj_set_size(camera_button, 170, 34);
+    lv_obj_align(camera_button, LV_ALIGN_CENTER, 0, 124);
+    lv_obj_add_event_cb(camera_button, camera_button_event, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *camera_button_label = lv_label_create(camera_button);
+    lv_label_set_text(camera_button_label, "TAKE PHOTO");
+    lv_obj_center(camera_button_label);
+
     lv_obj_t *footer = lv_label_create(screen);
-    lv_label_set_text(footer, "HARDWARE BRING-UP  |  BUILD 0.6");
+    lv_label_set_text(footer, "BOARD TEST  |  BUILD 0.7");
     lv_obj_set_style_text_color(footer, lv_color_hex(0x9CA3AF), LV_PART_MAIN);
     lv_obj_align(footer, LV_ALIGN_BOTTOM_MID, 0, -8);
 
