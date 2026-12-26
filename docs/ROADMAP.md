@@ -36,7 +36,8 @@
 - [ ] SD directory manager, JSONL conversation log, notes.
 - [x] Camera capture + локальное сохранение JPEG на SD (cloud vision ещё не подключён).
 - [ ] Motion gestures.
-- [ ] Audio recorder/player.
+- [x] ES7210 WAV recorder and short ES8311 speaker self-test.
+- [ ] Streaming audio player, AEC and VAD.
 
 ## M4 — расширение и релиз
 - [ ] MCP tools, Home Assistant gateway.
