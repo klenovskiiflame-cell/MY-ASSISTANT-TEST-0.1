@@ -356,7 +356,7 @@ extern "C" esp_err_t board_audio_stream_init(void)
         };
         s_in_codec_if = es7210_codec_new(&in_cfg);
         if (s_in_codec_if == nullptr) { err = ESP_FAIL; goto fail; }
-        const esp_codec_dev_cfg_t dev_cfg = {
+        esp_codec_dev_cfg_t dev_cfg = {
             .dev_type = ESP_CODEC_DEV_TYPE_IN, .codec_if = s_in_codec_if, .data_if = s_data_if,
         };
         s_in_dev = esp_codec_dev_new(&dev_cfg);

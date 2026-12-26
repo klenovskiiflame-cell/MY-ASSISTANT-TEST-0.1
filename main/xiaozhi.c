@@ -2,6 +2,7 @@
 
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdatomic.h>
 
@@ -153,6 +154,7 @@ static void xiaozhi_event_callback(esp_xiaozhi_chat_event_t event, void *event_d
         ESP_LOGE(TAG, "Chat error: %s (%s)",
                  info ? esp_err_to_name(info->code) : "unknown",
                  (info && info->source) ? info->source : "no source");
+        atomic_store(&s_ready, false);
         board_audio_stream_stop_capture();
         board_audio_stream_set_speaker_enabled(false);
         set_status("XIAOZHI CONNECTION ERROR");
@@ -177,9 +179,11 @@ static void xiaozhi_system_event(void *arg, esp_event_base_t event_base,
     (void)event_data;
     switch (event_id) {
     case ESP_XIAOZHI_CHAT_EVENT_CONNECTED:
+        atomic_store(&s_ready, true);
         set_status("XIAOZHI CLOUD CONNECTED");
         break;
     case ESP_XIAOZHI_CHAT_EVENT_DISCONNECTED:
+        atomic_store(&s_ready, false);
         board_audio_stream_stop_capture();
         board_audio_stream_set_speaker_enabled(false);
         set_status("XIAOZHI CLOUD OFFLINE");
@@ -259,13 +263,9 @@ static void xiaozhi_bootstrap_task(void *arg)
 {
     (void)arg;
     set_status("WAITING FOR WI-FI");
-    for (int i = 0; i < 600 && !board_network_is_connected(); ++i) {
-        vTaskDelay(pdMS_TO_TICKS(1000));
-    }
-    if (!board_network_is_connected()) {
+    while (!board_network_is_connected()) {
         set_status("XIAOZHI WAITING FOR WI-FI");
-        vTaskDelete(NULL);
-        return;
+        vTaskDelay(pdMS_TO_TICKS(1000));
     }
 
     set_status("SYNCING CLOCK");
