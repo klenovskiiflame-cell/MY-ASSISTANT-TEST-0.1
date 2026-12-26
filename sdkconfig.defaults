@@ -23,3 +23,5 @@ CONFIG_ESP_PROTOCOMM_SUPPORT_SECURITY_VERSION_1=y
 
 # Xiaozhi cloud bootstrap / TLS
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+
+CONFIG_XIAOZHI_OTA_URL="https://api.tenclass.net/xiaozhi/ota/"

@@ -145,7 +145,7 @@ static void close_input(void)
 static esp_err_t open_output(void)
 {
     if (s_output_open.load()) return ESP_OK;
-    const esp_codec_dev_sample_info_t sample = {
+    esp_codec_dev_sample_info_t sample = {
         .bits_per_sample = 16,
         .channel = 1,
         .channel_mask = 0,

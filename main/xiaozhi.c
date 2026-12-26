@@ -8,6 +8,7 @@
 #include "esp_log.h"
 #include "esp_event.h"
 #include "esp_timer.h"
+#include "esp_netif_sntp.h"
 #include "esp_xiaozhi_chat.h"
 #include "esp_xiaozhi_info.h"
 #include "freertos/FreeRTOS.h"
@@ -185,6 +186,17 @@ static void xiaozhi_bootstrap_task(void *arg)
         set_status("XIAOZHI WAITING FOR WI-FI");
         vTaskDelete(NULL);
         return;
+    }
+
+    set_status("SYNCING CLOCK");
+    const esp_sntp_config_t sntp_cfg = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+    esp_err_t time_err = esp_netif_sntp_init(&sntp_cfg);
+    if (time_err == ESP_OK) {
+        time_err = esp_netif_sntp_sync_wait(pdMS_TO_TICKS(15000));
+        if (time_err != ESP_OK) ESP_LOGW(TAG, "NTP sync did not complete: %s", esp_err_to_name(time_err));
+        esp_netif_sntp_deinit();
+    } else {
+        ESP_LOGW(TAG, "Could not start SNTP: %s", esp_err_to_name(time_err));
     }
 
     set_status("XIAOZHI SERVER DISCOVERY");
