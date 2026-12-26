@@ -76,6 +76,9 @@ esp_err_t board_touch_ft6336_diagnostics(void)
      * LCKFB documents FT6336 on the shared I2C bus. INT is not connected and
      * reset is shared with the LCD, so this diagnostic only polls read-only
      * touch registers; it does not toggle reset or write controller settings.
+     * The upstream esp_lcd_touch_ft5x06 constructor writes threshold/timing
+     * registers (0x80..0x89), so it is intentionally deferred until the
+     * interactive driver stage rather than used by this read-only diagnostic.
      */
     bool contact_seen = false;
     for (int sample = 0; sample < 20; ++sample) {
