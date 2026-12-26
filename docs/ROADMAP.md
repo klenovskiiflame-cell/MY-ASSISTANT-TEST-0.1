@@ -12,7 +12,10 @@
 - [x] Добавлен безопасный SDMMC 1-bit mount без auto-format.
 - [ ] Собрать проект в целевой версии ESP-IDF.
 - [ ] Проверить serial boot log, flash/PSRAM.
-- [ ] Проверить I2C scan, LCD, touch, IMU, camera, audio.
+- [x] Добавить проверенную карту подключений LCD и PCA9557 в docs/BOARD_PINMAP.md.
+- [ ] Проверить I2C scan на физической плате.
+- [ ] Инициализировать PCA9557 и проверить LCD ST7789.
+- [ ] Проверить touch, IMU, camera, audio.
 
 ## M2 — базовый ассистент
 - [ ] Wi-Fi provisioning.
