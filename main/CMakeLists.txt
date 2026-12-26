@@ -17,6 +17,7 @@ idf_component_register(
         esp_codec_dev
         esp_xiaozhi
         esp-opus-encoder
+        esp-opus
         esp_timer
         esp_wifi
         esp_event
