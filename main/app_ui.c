@@ -4,6 +4,8 @@
 #include "display.h"
 #include "touch.h"
 #include "camera.h"
+#include "audio.h"
+#include <stdint.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
@@ -18,34 +20,50 @@ static const char *TAG = "APP_UI";
 static lv_disp_t *s_display;
 static lv_obj_t *s_touch_feedback;
 static lv_obj_t *s_camera_feedback;
-static bool s_camera_busy;
+static bool s_hardware_action_busy;
 
-static void camera_capture_task(void *arg)
+static void hardware_action_task(void *arg)
 {
-    (void)arg;
-    esp_err_t err = board_camera_capture_to_sd();
+    const bool record_audio = ((uintptr_t)arg == 1U);
+    esp_err_t err = record_audio ? board_audio_record_five_seconds() : board_camera_capture_to_sd();
     if (lvgl_port_lock(10000)) {
         if (s_camera_feedback != NULL) {
-            lv_label_set_text(s_camera_feedback, err == ESP_OK ? "PHOTO SAVED TO SD" : "CAMERA / SD ERROR");
+            if (record_audio) {
+                lv_label_set_text(s_camera_feedback, err == ESP_OK ? "WAV SAVED TO SD" : "MIC / SD ERROR");
+            } else {
+                lv_label_set_text(s_camera_feedback, err == ESP_OK ? "PHOTO SAVED TO SD" : "CAMERA / SD ERROR");
+            }
         }
-        s_camera_busy = false;
+        s_hardware_action_busy = false;
         lvgl_port_unlock();
     } else {
-        s_camera_busy = false;
+        s_hardware_action_busy = false;
     }
     vTaskDelete(NULL);
 }
 
+static void start_hardware_action(bool record_audio)
+{
+    if (s_hardware_action_busy) return;
+    s_hardware_action_busy = true;
+    if (s_camera_feedback != NULL) {
+        lv_label_set_text(s_camera_feedback, record_audio ? "RECORDING 5 SECONDS..." : "CAPTURING PHOTO...");
+    }
+    if (xTaskCreate(hardware_action_task, "board_media_action", 12288,
+                    (void *)(uintptr_t)(record_audio ? 1U : 0U), 5, NULL) != pdPASS) {
+        s_hardware_action_busy = false;
+        if (s_camera_feedback != NULL) lv_label_set_text(s_camera_feedback, "TASK START FAILED");
+    }
+}
+
 static void camera_button_event(lv_event_t *event)
 {
-    if (lv_event_get_code(event) == LV_EVENT_CLICKED && !s_camera_busy) {
-        s_camera_busy = true;
-        if (s_camera_feedback != NULL) lv_label_set_text(s_camera_feedback, "CAPTURING...");
-        if (xTaskCreate(camera_capture_task, "camera_capture", 8192, NULL, 5, NULL) != pdPASS) {
-            s_camera_busy = false;
-            if (s_camera_feedback != NULL) lv_label_set_text(s_camera_feedback, "TASK START FAILED");
-        }
-    }
+    if (lv_event_get_code(event) == LV_EVENT_CLICKED) start_hardware_action(false);
+}
+
+static void record_button_event(lv_event_t *event)
+{
+    if (lv_event_get_code(event) == LV_EVENT_CLICKED) start_hardware_action(true);
 }
 
 static void touch_test_button_event(lv_event_t *event)
@@ -147,11 +165,19 @@ esp_err_t app_ui_init(void)
 
     lv_obj_t *camera_button = lv_btn_create(screen);
     lv_obj_set_size(camera_button, 170, 34);
-    lv_obj_align(camera_button, LV_ALIGN_CENTER, 0, 158);
+    lv_obj_align(camera_button, LV_ALIGN_CENTER, -82, 158);
     lv_obj_add_event_cb(camera_button, camera_button_event, LV_EVENT_CLICKED, NULL);
     lv_obj_t *camera_button_label = lv_label_create(camera_button);
     lv_label_set_text(camera_button_label, "TAKE PHOTO");
     lv_obj_center(camera_button_label);
+
+    lv_obj_t *record_button = lv_btn_create(screen);
+    lv_obj_set_size(record_button, 145, 34);
+    lv_obj_align(record_button, LV_ALIGN_CENTER, 82, 158);
+    lv_obj_add_event_cb(record_button, record_button_event, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *record_button_label = lv_label_create(record_button);
+    lv_label_set_text(record_button_label, "RECORD 5S");
+    lv_obj_center(record_button_label);
 
     lv_obj_t *footer = lv_label_create(screen);
     lv_label_set_text(footer, "BOARD TEST  |  BUILD 0.7");
