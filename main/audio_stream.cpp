@@ -148,7 +148,7 @@ static esp_err_t open_output(void)
     esp_codec_dev_sample_info_t sample = {
         .bits_per_sample = 16,
         .channel = 1,
-        .channel_mask = 0,
+        .channel_mask = ESP_CODEC_DEV_MAKE_CHANNEL_MASK(0),
         .sample_rate = AUDIO_BOARD_RATE,
         .mclk_multiple = I2S_MCLK_MULTIPLE_256,
     };
