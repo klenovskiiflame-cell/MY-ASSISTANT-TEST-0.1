@@ -179,35 +179,6 @@ esp_err_t board_display_st7789_test(void)
     return err;
 }
 
-esp_err_t board_display_set_camera_power(bool enabled)
-{
-    if (s_panel == NULL) return ESP_ERR_INVALID_STATE;
-    i2c_master_bus_handle_t bus = NULL;
-    i2c_master_dev_handle_t dev = NULL;
-    const i2c_master_bus_config_t bus_config = {
-        .i2c_port = I2C_NUM_0, .sda_io_num = GPIO_NUM_1, .scl_io_num = GPIO_NUM_2,
-        .clk_source = I2C_CLK_SRC_DEFAULT, .glitch_ignore_cnt = 7,
-        .flags.enable_internal_pullup = true,
-    };
-    esp_err_t err = i2c_new_master_bus(&bus_config, &bus);
-    if (err != ESP_OK) return err;
-    const i2c_device_config_t dev_config = {
-        .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = PCA9557_ADDR, .scl_speed_hz = 100000,
-    };
-    err = i2c_master_bus_add_device(bus, &dev_config, &dev);
-    /* IO2 is active-high camera PWDN; IO0 keeps LCD selected; IO1 keeps PA disabled. */
-    if (err == ESP_OK) err = pca9557_write(dev, PCA9557_REG_OUTPUT, enabled ? 0x00 : 0x04);
-    if (dev != NULL) {
-        esp_err_t cleanup = i2c_master_bus_rm_device(dev);
-        if (err == ESP_OK) err = cleanup;
-    }
-    if (bus != NULL) {
-        esp_err_t cleanup = i2c_del_master_bus(bus);
-        if (err == ESP_OK) err = cleanup;
-    }
-    return err;
-}
-
 esp_err_t board_display_get_lvgl_handles(esp_lcd_panel_io_handle_t *io_handle,
                                          esp_lcd_panel_handle_t *panel_handle)
 {
