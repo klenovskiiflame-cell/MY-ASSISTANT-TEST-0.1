@@ -118,7 +118,7 @@ static esp_err_t set_pa_enabled(bool enabled)
 static esp_err_t open_input(void)
 {
     if (s_input_open.load()) return ESP_OK;
-    const esp_codec_dev_sample_info_t sample = {
+    esp_codec_dev_sample_info_t sample = {
         .bits_per_sample = 16,
         .channel = AUDIO_INPUT_CHANNELS,
         .channel_mask = ES7210_SEL_MIC1 | ES7210_SEL_MIC2,
@@ -196,8 +196,8 @@ static void microphone_task(void *arg)
             vTaskDelay(pdMS_TO_TICKS(250));
             continue;
         }
-        const esp_codec_dev_err_t read_err = esp_codec_dev_read(
-            s_in_dev, stereo.data(), stereo.size() * sizeof(int16_t));
+        const int read_err = esp_codec_dev_read(
+            s_in_dev, stereo.data(), static_cast<int>(stereo.size() * sizeof(int16_t)));
         if (read_err != ESP_CODEC_DEV_OK) {
             ESP_LOGW(TAG, "ES7210 read failed: %d", static_cast<int>(read_err));
             vTaskDelay(pdMS_TO_TICKS(20));
@@ -210,7 +210,7 @@ static void microphone_task(void *arg)
                                   static_cast<int32_t>(stereo[i * 2 + 1]);
             mono[i] = static_cast<int16_t>(mixed / 2);
         }
-        s_input_resampler.Process(mono.data(), AUDIO_INPUT_FRAMES, opus_pcm.data());
+        s_input_resampler.Process(mono.data(), static_cast<int>(AUDIO_INPUT_FRAMES), opus_pcm.data());
 
         std::vector<uint8_t> opus;
         if (!s_encoder->Encode(std::move(opus_pcm), opus) || opus.empty()) {
@@ -246,14 +246,13 @@ static void playback_task(void *arg)
             {
                 std::lock_guard<std::mutex> lock(s_codec_mutex);
                 if (s_decoder == nullptr || !s_decoder->Decode(std::move(packet), pcm) || pcm.empty()) continue;
+                if (s_decoder_rate != AUDIO_BOARD_RATE) {
+                    std::vector<int16_t> resampled(s_output_resampler.GetOutputSamples(static_cast<int>(pcm.size())));
+                    s_output_resampler.Process(pcm.data(), static_cast<int>(pcm.size()), resampled.data());
+                    pcm = std::move(resampled);
+                }
             }
-
-            if (s_decoder_rate != AUDIO_BOARD_RATE) {
-                std::vector<int16_t> resampled(s_output_resampler.GetOutputSamples(pcm.size()));
-                s_output_resampler.Process(pcm.data(), static_cast<int>(pcm.size()), resampled.data());
-                pcm = std::move(resampled);
-            }
-            const esp_codec_dev_err_t write_err = esp_codec_dev_write(
+            const int write_err = esp_codec_dev_write(
                 s_out_dev, pcm.data(), static_cast<int>(pcm.size() * sizeof(int16_t)));
             if (write_err != ESP_CODEC_DEV_OK) {
                 ESP_LOGW(TAG, "ES8311 playback write failed: %d", static_cast<int>(write_err));
