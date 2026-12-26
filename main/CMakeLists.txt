@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "app_main.c" "display.c" "touch.c"
+    SRCS "app_main.c" "display.c" "touch.c" "app_ui.c"
     INCLUDE_DIRS "."
     REQUIRES
         storage
@@ -10,4 +10,6 @@ idf_component_register(
         esp_driver_gpio
         esp_driver_spi
         esp_lcd
+        lvgl
+        esp_lvgl_port
 )
