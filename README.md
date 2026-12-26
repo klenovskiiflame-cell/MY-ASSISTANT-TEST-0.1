@@ -1,6 +1,6 @@
 # MY ASSISTANT — прошивка для LCKFB SZPI ESP32-S3
 
-Проект собственной прошивки для платы LCKFB 实战派 / SZPI ESP32-S3. Интеграция с облачным сервисом Xiaozhi и потоковый OPUS audio path добавлены в исходники; аппаратная проверка и cloud vision ещё впереди.
+Проект собственной прошивки для платы LCKFB 实战派 / SZPI ESP32-S3. Интеграция с облачным Xiaozhi, потоковым голосом Opus и on-demand camera vision добавлена в исходники; остаётся аппаратная проверка на реальной плате.
 
 ## Текущий статус
 
@@ -23,9 +23,10 @@
 - [x] Добавлено BLE Wi-Fi provisioning с Security 1, одноразовым случайным PoP и сохранением Wi-Fi credentials в NVS; для первого подключения использовать приложение Espressif ESP BLE Provisioning; имя устройства и одноразовый код отображаются на экране; код не выводится в UART.
 - [x] Интегрирован официальный компонент Espressif `esp_xiaozhi` 0.2.0: bootstrap/activation, MQTT+UDP или WebSocket transport, события чата.
 - [x] Добавлен OPUS audio pipeline: микрофоны ES7210 → 16 kHz mono Opus uplink; декодирование ответного Opus → ES8311; push-to-talk кнопка TALK.
-- [ ] Подключить снимок GC0308 к Xiaozhi vision endpoint и озвучивание ответа.
+- [x] MCP camera tool: по явному запросу пользователя GC0308 делает JPEG, сохраняет его на SD при наличии карты и отправляет в Xiaozhi Vision; ответ возвращается в чат для озвучивания.
 - [x] Добавлен стартовый экран состояния на LVGL 8.3 (CI и проверка на плате ожидаются).
-- [ ] Локальная память, vision и OTA.
+- [ ] Долговременная локальная память и OTA.
+- [ ] Wake word, VAD и AEC; текущий голосовой режим — push-to-talk.
 
 Сборка с дисплейным тестом подтверждена: [run №15](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52005227136). CI для Pull Request включён и проверен: [run №16](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52005329030). LVGL touch input собрался успешно в [run №29](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52009227129). Камера и IMU добавлены после этого run и проходят новую CI-проверку. Проверка сборки не равна проверке на физическом устройстве.
 
@@ -33,7 +34,7 @@
 
 Проект ориентирован на ESP32-S3-WROOM-1-N16R8: 16 MB Flash и 8 MB Octal PSRAM. Реальные параметры экземпляра следует подтвердить по UART.
 
-Подробная карта и ограничения: [docs/BOARD_PINMAP.md](docs/BOARD_PINMAP.md). GPIO камеры и аудиотракта сверены с [официальным руководством LCKFB по камере](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/camera.html), [ES7210](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/audio-input-es7210.html) и [ES8311](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/audio-output-es8311.html); камера запускается только по кнопке TAKE PHOTO и после кадра возвращается в standby; запись с двух микрофонов запускается только по кнопке RECORD 5S; усилитель остаётся выключенным.
+Подробная карта и ограничения: [docs/BOARD_PINMAP.md](docs/BOARD_PINMAP.md). Инструкции: [подключение Xiaozhi](docs/XIAOZHI_SETUP.md), [camera vision](docs/XIAOZHI_VISION.md), [аудиотракт](docs/XIAOZHI_AUDIO.md), [аппаратная приёмка](docs/VALIDATION_CHECKLIST.md). GPIO камеры и аудиотракта сверены с [официальным руководством LCKFB по камере](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/camera.html), [ES7210](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/audio-input-es7210.html) и [ES8311](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/audio-output-es8311.html); камера запускается только по кнопке PHOTO или явному запросу через Xiaozhi MCP tool и после кадра возвращается в standby; запись с микрофонов запускается только при удержании TALK или отдельном диагностическом REC 5S; PA_EN включается только во время TTS.
 
 | Функция | GPIO / адрес |
 |---|---|
@@ -105,4 +106,4 @@ SDMMC 1-bit: CLK GPIO47, CMD GPIO48, D0 GPIO21. Ожидается FAT32. Авт
 
 ## Следующий этап
 
-Следующий этап — связать JPEG с vision API Xiaozhi, добавить AEC/VAD и пройти физическую проверку всех каналов. Для первого облачного запуска потребуется Wi-Fi provisioning и активация устройства кодом, который появится на экране. CI подтверждает только компиляцию, не аппаратную работу.
+Следующий этап — физически проверить голосовой и vision цикл на плате, затем добавить AEC/VAD/wake word, долговременную память и OTA. Для первого облачного запуска потребуется Wi-Fi provisioning и активация устройства кодом, который появится на экране. CI подтверждает только компиляцию, не аппаратную работу.

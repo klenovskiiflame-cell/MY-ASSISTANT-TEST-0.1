@@ -19,7 +19,7 @@
 
 ### Не фиксировать до проверки схемы
 
-Официальные примеры LCKFB для этой модели документируют DVP GC0308: XCLK=5, D0..D7=16/18/8/17/15/6/4/9, VSYNC=3, HREF=46, PCLK=7; SCCB использует общую I2C GPIO1/2, питание/standby управляется PCA9557 IO2. GPIO46 — strap pin и требует сохранения корректного уровня при загрузке. Для аудио указаны I2S MCLK=38, BCLK=14, WS=13, ES7210 DIN=12 и ES8311 DOUT=45; PA_EN — PCA9557 IO1. Контроллер touch — FT6336, адрес I2C 0x38; INT не подключён, RESET общий с LCD. До аппаратного теста держать камеру в standby и усилитель выключенным; разводку сверять с конкретной ревизией платы. Firmware v2.6.1 binary includes ST7789, FT5x06 driver, ES7210/ES8311, camera and LichuangDevBoard code, но бинарные строки сами по себе не доказывают точную разводку каждого сигнала.
+Официальные примеры LCKFB для этой модели документируют DVP GC0308: XCLK=5, D0..D7=16/18/8/17/15/6/4/9, VSYNC=3, HREF=46, PCLK=7; SCCB использует общую I2C GPIO1/2, питание/standby управляется PCA9557 IO2. GPIO46 — strap pin и требует сохранения корректного уровня при загрузке. Для аудио указаны I2S MCLK=38, BCLK=14, WS=13, ES7210 DIN=12 и ES8311 DOUT=45; PA_EN — PCA9557 IO1. Xiaozhi использует I2S0 full-duplex 24 kHz, stereo slot timing; uplink downmix/resample в 16 kHz mono Opus, downlink декодируется в PCM и подаётся на ES8311. Контроллер touch — FT6336, адрес I2C 0x38; INT не подключён, RESET общий с LCD. До аппаратного теста держать камеру в standby и усилитель выключенным; разводку сверять с конкретной ревизией платы. Firmware v2.6.1 binary includes ST7789, FT5x06 driver, ES7210/ES8311, camera and LichuangDevBoard code, но бинарные строки сами по себе не доказывают точную разводку каждого сигнала.
 
 ## 3. Функциональные требования
 
@@ -40,7 +40,8 @@
 - Используется официальный открытый компонент Espressif `esp_xiaozhi` 0.2.0 (ESP-IDF >=5.5), а не самописная реализация wire-протокола.
 - Bootstrap URL по умолчанию: `https://api.tenclass.net/xiaozhi/ota/`; серверные transport settings сохраняются компонентом в NVS.
 - Устройство получает activation code, показывает его на LCD и опрашивает activation endpoint; после активации запускается chat session. Для activation v2 с signing challenge нужен board-specific HMAC key provider и пока не реализован.
-- Audio transport использует OPUS; codec encode/decode находится в приложении, протокол — в `esp_xiaozhi`. MCP camera/vision tool пока не подключён.
+- Audio transport использует OPUS; codec encode/decode находится в приложении, протокол — в `esp_xiaozhi`.
+- Зарегистрирован MCP tool `self.camera.take_photo`: только по явному запросу вызывает GC0308, сохраняет JPEG на SD при наличии карты, получает vision URL/token через `esp_xiaozhi_chat_get_request_vision()` и возвращает описание в чат.
 
 ### F-03 UI
 
@@ -62,8 +63,8 @@
 
 ### F-05 Vision
 
-- Снимок с GC0308 по кнопке реализован: камера выводится из standby только на время захвата, JPEG сохраняется атомарно на SD, затем камера возвращается в standby. Cloud vision endpoint ещё не подключён.
-- JPEG capture and SD save реализованы; передача в cloud vision endpoint Xiaozhi и обработка ответа ещё не реализованы.
+- GC0308 on-demand capture реализован: JPEG сохраняется атомарно на SD, если карта смонтирована; затем кадр отправляется в Xiaozhi Vision через `esp_xiaozhi_camera`, ответ возвращается как MCP tool result. Камера возвращается в standby. Автоматических снимков нет.
+- Vision upload и обработка текстового ответа подключены через MCP tool; физическая проверка качества снимка, TLS/endpoint и озвучивания обязательна.
 - Пользовательский opt-in; индикатор камеры; никаких скрытых постоянных снимков.
 - Сохранение снимка на SD только по настройке/команде.
 

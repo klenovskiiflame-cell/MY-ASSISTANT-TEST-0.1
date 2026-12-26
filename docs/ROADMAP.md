@@ -28,7 +28,7 @@
 - [x] Secure BLE Wi-Fi provisioning (Security 1 / random PoP / NVS credentials); hardware validation pending.
 - [x] Подключён Espressif `esp_xiaozhi` 0.2.0: cloud bootstrap, activation, MQTT+UDP/WebSocket session transport.
 - [x] Добавлен OPUS uplink/downlink pipeline и push-to-talk; аппаратная проверка ожидается.
-- [ ] Подключить GC0308 capture к Xiaozhi vision API и обработать ответ.
+- [x] MCP tool `self.camera.take_photo`: GC0308 JPEG capture → Xiaozhi Vision → текстовый результат в чат; вызывается только по явному запросу пользователя.
 - [x] ES7210 dual-mic capture + WAV-to-SD action.
 - [x] ES8311 streaming playback с управлением PA_EN по TTS-событиям; аппаратная проверка ожидается.
 - [ ] AEC/VAD tuning and full-duplex audio.
@@ -37,7 +37,7 @@
 
 ## M3 — локальная функциональность
 - [ ] SD directory manager, JSONL conversation log, notes.
-- [x] Camera capture + локальное сохранение JPEG на SD (cloud vision ещё не подключён).
+- [x] Camera capture + локальное сохранение JPEG на SD (если карта смонтирована) и on-demand cloud vision через `esp_xiaozhi_camera`.
 - [ ] Motion gestures.
 - [x] ES7210 WAV recorder and short ES8311 speaker self-test.
 - [x] Streaming OPUS player and microphone uplink added.
@@ -48,3 +48,6 @@
 - [ ] Расширить LVGL UI/animations после подтверждения дисплея и touch.
 - [ ] OTA rollback and recovery.
 - [ ] Stress tests, power-loss tests, documentation and release image.
+
+- [x] Xiaozhi Opus uplink/downlink and push-to-talk UI added; hardware validation pending.
+- [ ] Wake word, VAD, AEC, persistent memory, OTA and full hardware validation.
