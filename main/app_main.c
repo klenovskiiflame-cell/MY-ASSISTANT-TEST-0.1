@@ -16,6 +16,7 @@
 #include "touch.h"
 #include "app_ui.h"
 #include "imu.h"
+#include "network.h"
 
 static const char *TAG = "MY_ASSISTANT_TEST";
 
@@ -152,6 +153,8 @@ void app_main(void)
     esp_err_t touch_err = board_touch_ft6336_diagnostics();
     if (touch_err != ESP_OK) ESP_LOGW(TAG, "Touch diagnostic did not complete: %s", esp_err_to_name(touch_err));
     sd_non_destructive_test();
+    esp_err_t network_err = board_network_init();
+    if (network_err != ESP_OK) ESP_LOGW(TAG, "Wi-Fi provisioning/network init failed: %s", esp_err_to_name(network_err));
     if (display_err == ESP_OK) {
         esp_err_t ui_err = app_ui_init();
         if (ui_err != ESP_OK) ESP_LOGE(TAG, "LVGL UI initialization failed: %s", esp_err_to_name(ui_err));
