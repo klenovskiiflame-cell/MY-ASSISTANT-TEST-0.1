@@ -31,11 +31,11 @@ static void network_status_timer(lv_timer_t *timer)
     if (s_status_label == NULL) return;
     char status[256];
     if (board_network_is_connected()) {
-        snprintf(status, sizeof(status), "DISPLAY   ST7789 / LVGL\nTOUCH      FT6336 input\nNETWORK  connected\nAI             %s\nSD             mounted / see UART", s_ai_status);
+        snprintf(status, sizeof(status), "DISPLAY   ST7789 / LVGL\nTOUCH      FT6336 input\nNETWORK  connected\nAI             %s\nSD             check UART log", s_ai_status);
     } else if (board_network_is_provisioning()) {
         snprintf(status, sizeof(status), "DISPLAY   ST7789 / LVGL\nTOUCH      FT6336 input\nNETWORK  secure BLE setup\nDEVICE    %s\nPAIR CODE %s\nAI             %s", board_network_get_service_name(), board_network_get_pop(), s_ai_status);
     } else {
-        snprintf(status, sizeof(status), "DISPLAY   ST7789 / LVGL\nTOUCH      FT6336 input\nNETWORK  connecting / unavailable\nAI             %s\nSD             mounted / see UART", s_ai_status);
+        snprintf(status, sizeof(status), "DISPLAY   ST7789 / LVGL\nTOUCH      FT6336 input\nNETWORK  connecting / unavailable\nAI             %s\nSD             check UART log", s_ai_status);
     }
     lv_label_set_text(s_status_label, status);
 }
