@@ -180,6 +180,7 @@ esp_err_t board_touch_ft6336_lvgl_init(lv_disp_t *display)
     lv_indev_drv_init(&s_lvgl_indev_drv);
     s_lvgl_indev_drv.type = LV_INDEV_TYPE_POINTER;
     s_lvgl_indev_drv.read_cb = ft6336_lvgl_read;
+    s_lvgl_indev_drv.disp = display;
     s_lvgl_indev = lv_indev_drv_register(&s_lvgl_indev_drv);
     if (s_lvgl_indev == NULL) {
         i2c_master_bus_rm_device(s_touch_dev);
@@ -188,7 +189,6 @@ esp_err_t board_touch_ft6336_lvgl_init(lv_disp_t *display)
         s_touch_bus = NULL;
         return ESP_FAIL;
     }
-    lv_indev_set_disp(s_lvgl_indev, display);
     ESP_LOGI(TAG, "FT6336 registered as read-only LVGL pointer input (one contact used)");
     return ESP_OK;
 }
