@@ -19,16 +19,16 @@
 - [x] Добавлен QMI8658 bring-up: WHO_AM_I, штатная конфигурация акселерометра/гироскопа и чтение первого raw sample.
 - [x] Добавлен GC0308: съёмка по кнопке, JPEG-конвертация и атомарное сохранение в `/sdcard/assistant/photos`; камера возвращается в standby после кадра.
 - [x] Добавлена запись 5 секунд с двух микрофонов ES7210 (48 kHz, 16-bit stereo) в WAV на SD по кнопке RECORD 5S. Добавлен отдельный короткий низкоуровневый тест ES8311: кнопка BEEP включает PA_EN только после инициализации кодека и выключает сразу после тона; звук/уровень требуют аппаратной проверки.
-- [x] ES7210 dual-mic WAV capture and ES8311 low-level speaker self-test are implemented; continuous streaming playback/AEC still pending.
+- [x] ES7210/ES8311 continuous Xiaozhi audio streaming is implemented: 24 kHz I2S full-duplex, 16 kHz mono Opus uplink, decoded Opus playback, push-to-talk. Physical clock/channel validation and AEC/VAD remain pending.
 - [x] Добавлено BLE Wi-Fi provisioning с Security 1, одноразовым случайным PoP и сохранением Wi-Fi credentials в NVS; для первого подключения использовать приложение Espressif ESP BLE Provisioning; имя устройства и одноразовый код отображаются на экране; код не выводится в UART.
 - [x] Интегрирован официальный компонент Espressif `esp_xiaozhi` 0.2.0: bootstrap/activation, MQTT+UDP или WebSocket transport, события чата.
 - [x] Добавлен OPUS audio pipeline: микрофоны ES7210 → 16 kHz mono Opus uplink; декодирование ответного Opus → ES8311; push-to-talk кнопка TALK.
 - [x] MCP camera tool: по явному запросу пользователя GC0308 делает JPEG, сохраняет его на SD при наличии карты и отправляет в Xiaozhi Vision; ответ возвращается в чат для озвучивания.
-- [x] Добавлен стартовый экран состояния на LVGL 8.3 (CI и проверка на плате ожидаются).
-- [ ] Долговременная локальная память и OTA.
+- [x] Добавлен стартовый экран состояния на LVGL 8.3; последний полный CI build №69 успешно собрал merged BIN для commit `f879096`.
+- [ ] Долговременная локальная память, OTA и проверка восстановления после обновления.
 - [ ] Wake word, VAD и AEC; текущий голосовой режим — push-to-talk.
 
-Сборка с дисплейным тестом подтверждена: [run №15](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52005227136). CI для Pull Request включён и проверен: [run №16](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52005329030). LVGL touch input собрался успешно в [run №29](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52009227129). Камера и IMU добавлены после этого run и проходят новую CI-проверку. Проверка сборки не равна проверке на физическом устройстве.
+Сборка с дисплейным тестом подтверждена: [run №15](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52005227136). CI для Pull Request включён и проверен: [run №16](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52005329030). LVGL touch input собрался успешно в [run №29](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52009227129). Последний интегрированный PR #11 (Xiaozhi voice + vision, камера, IMU, аудио и BLE provisioning) собран успешно в [run №69](https://github.com/klenovskiiflame-cell/MY-ASSISTANT-TEST-0.1/actions/runs/52015782608); artifact `MY_ASSISTANT_TEST_0.1_ESP32-S3` создан для commit `f879096`. Проверка сборки не равна проверке на физическом устройстве.
 
 ## Плата и GPIO
 
@@ -106,4 +106,4 @@ SDMMC 1-bit: CLK GPIO47, CMD GPIO48, D0 GPIO21. Ожидается FAT32. Авт
 
 ## Следующий этап
 
-Следующий этап — физически проверить голосовой и vision цикл на плате, затем добавить AEC/VAD/wake word, долговременную память и OTA. Для первого облачного запуска потребуется Wi-Fi provisioning и активация устройства кодом, который появится на экране. CI подтверждает только компиляцию, не аппаратную работу.
+Следующий этап — первый контролируемый запуск на физической плате: экран/touch, SD, IMU, камера, микрофоны, динамик, BLE provisioning, Xiaozhi activation, push-to-talk и vision. Подробный порядок — docs/VALIDATION_CHECKLIST.md. PR #11 пока открыт; artifact собран с его head commit и доступен в Actions даже до merge. Не считать функции аппаратно проверенными до прохождения чек-листа.
