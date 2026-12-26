@@ -1,9 +1,6 @@
-
 idf_component_register(
-    SRCS
-        "app_main.c"
-    INCLUDE_DIRS
-        "."
+    SRCS "app_main.c" "display.c"
+    INCLUDE_DIRS "."
     REQUIRES
         storage
         esp_system
@@ -11,4 +8,6 @@ idf_component_register(
         spi_flash
         esp_driver_i2c
         esp_driver_gpio
+        esp_driver_spi
+        esp_lcd
 )
