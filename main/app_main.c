@@ -13,6 +13,7 @@
 #include "driver/gpio.h"
 #include "storage.h"
 #include "display.h"
+#include "touch.h"
 
 static const char *TAG = "MY_ASSISTANT_TEST";
 
@@ -144,7 +145,9 @@ void app_main(void)
     i2c_bus_diagnostics();
     esp_err_t display_err = board_display_st7789_test();
     if (display_err != ESP_OK) ESP_LOGE(TAG, "ST7789 display test failed: %s", esp_err_to_name(display_err));
+    esp_err_t touch_err = board_touch_ft6336_diagnostics();
+    if (touch_err != ESP_OK) ESP_LOGW(TAG, "Touch diagnostic did not complete: %s", esp_err_to_name(touch_err));
     sd_non_destructive_test();
-    ESP_LOGI(TAG, "Hardware test complete. Touch, audio, camera and IMU drivers are not enabled.");
+    ESP_LOGI(TAG, "Hardware test complete. Touch register polling is enabled; audio, camera and IMU drivers are not enabled.");
     ESP_LOGI(TAG, "Capture the serial log and report the LCD result, SD status and detected flash size.");
 }
