@@ -8,11 +8,15 @@ on:
   pull_request:
     branches: [ main, master ]
 
+concurrency:
+  group: firmware-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
     container:
-      image: espressif/idf:v5.4.2
+      image: espressif/idf:v5.5.4
     steps:
       - name: Checkout
         uses: actions/checkout@v4
