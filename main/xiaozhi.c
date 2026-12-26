@@ -30,6 +30,7 @@ static esp_xiaozhi_chat_handle_t s_chat;
 static atomic_bool s_ready;
 static atomic_bool s_talk_requested;
 static atomic_bool s_channel_task_busy;
+static atomic_bool s_tts_active;
 static esp_xiaozhi_camera_handle_t *s_camera_explain;
 
 static void set_status(const char *status)
@@ -126,10 +127,12 @@ static void xiaozhi_event_callback(esp_xiaozhi_chat_event_t event, void *event_d
         const esp_xiaozhi_chat_tts_state_t *tts = (const esp_xiaozhi_chat_tts_state_t *)event_data;
         if (tts == NULL) break;
         if (tts->state == ESP_XIAOZHI_CHAT_TTS_STATE_START) {
+            atomic_store(&s_tts_active, true);
             board_audio_stream_stop_capture();
             board_audio_stream_set_speaker_enabled(true);
             set_status("XIAOZHI SPEAKING");
         } else if (tts->state == ESP_XIAOZHI_CHAT_TTS_STATE_STOP) {
+            atomic_store(&s_tts_active, false);
             board_audio_stream_set_speaker_enabled(false);
             set_status("XIAOZHI READY");
         }
@@ -155,6 +158,7 @@ static void xiaozhi_event_callback(esp_xiaozhi_chat_event_t event, void *event_d
                  info ? esp_err_to_name(info->code) : "unknown",
                  (info && info->source) ? info->source : "no source");
         atomic_store(&s_ready, false);
+        atomic_store(&s_tts_active, false);
         board_audio_stream_stop_capture();
         board_audio_stream_set_speaker_enabled(false);
         set_status("XIAOZHI CONNECTION ERROR");
@@ -184,6 +188,7 @@ static void xiaozhi_system_event(void *arg, esp_event_base_t event_base,
         break;
     case ESP_XIAOZHI_CHAT_EVENT_DISCONNECTED:
         atomic_store(&s_ready, false);
+        atomic_store(&s_tts_active, false);
         board_audio_stream_stop_capture();
         board_audio_stream_set_speaker_enabled(false);
         set_status("XIAOZHI CLOUD OFFLINE");
@@ -197,6 +202,7 @@ static void xiaozhi_system_event(void *arg, esp_event_base_t event_base,
         break;
     }
     case ESP_XIAOZHI_CHAT_EVENT_AUDIO_CHANNEL_CLOSED:
+        atomic_store(&s_tts_active, false);
         board_audio_stream_stop_capture();
         board_audio_stream_set_speaker_enabled(false);
         set_status("XIAOZHI READY");
@@ -250,8 +256,15 @@ static void audio_channel_task(void *arg)
     if (atomic_load(&s_talk_requested)) {
         board_audio_stream_start_capture();
         set_status("XIAOZHI LISTENING");
+        /* Release may race with audio-channel setup; re-check after capture starts. */
+        if (!atomic_load(&s_talk_requested)) {
+            board_audio_stream_stop_capture();
+            esp_xiaozhi_chat_send_stop_listening(s_chat);
+            set_status("XIAOZHI READY");
+        }
     } else {
         esp_xiaozhi_chat_send_stop_listening(s_chat);
+        set_status("XIAOZHI READY");
     }
 
 done:
@@ -451,4 +464,9 @@ void board_xiaozhi_stop_listening(void)
 bool board_xiaozhi_is_ready(void)
 {
     return atomic_load(&s_ready);
+}
+
+bool board_xiaozhi_is_audio_active(void)
+{
+    return atomic_load(&s_talk_requested) || atomic_load(&s_tts_active);
 }

@@ -68,6 +68,10 @@ static void hardware_action_task(void *arg)
 
 static void start_hardware_action(uintptr_t action)
 {
+    if (board_xiaozhi_is_audio_active()) {
+        if (s_camera_feedback != NULL) lv_label_set_text(s_camera_feedback, "XIAOZHI AUDIO BUSY");
+        return;
+    }
     if (s_hardware_action_busy) return;
     s_hardware_action_busy = true;
     if (s_camera_feedback != NULL) {
