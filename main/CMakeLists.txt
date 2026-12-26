@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "app_main.c" "display.c"
+    SRCS "app_main.c" "display.c" "touch.c"
     INCLUDE_DIRS "."
     REQUIRES
         storage
