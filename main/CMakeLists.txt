@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "app_main.c" "display.c" "touch.c" "app_ui.c" "camera.c" "imu.c"
+    SRCS "app_main.c" "display.c" "touch.c" "app_ui.c" "camera.c" "imu.c" "audio.c"
     INCLUDE_DIRS "."
     REQUIRES
         storage
@@ -13,4 +13,6 @@ idf_component_register(
         lvgl
         esp_lvgl_port
         esp32-camera
+        esp_driver_i2s
+        esp_codec_dev
 )
