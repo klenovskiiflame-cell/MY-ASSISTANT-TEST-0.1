@@ -1,4 +1,5 @@
 #include "app_ui.h"
+#include <stdbool.h>
 
 #include "display.h"
 #include "touch.h"
@@ -29,6 +30,8 @@ static void camera_capture_task(void *arg)
         }
         s_camera_busy = false;
         lvgl_port_unlock();
+    } else {
+        s_camera_busy = false;
     }
     vTaskDelete(NULL);
 }
