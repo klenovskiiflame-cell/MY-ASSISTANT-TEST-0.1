@@ -20,7 +20,7 @@
 - [x] Добавлен GC0308: съёмка по кнопке, JPEG-конвертация и атомарное сохранение в `/sdcard/assistant/photos`; камера возвращается в standby после кадра.
 - [x] Добавлена запись 5 секунд с двух микрофонов ES7210 (48 kHz, 16-bit stereo) в WAV на SD по кнопке RECORD 5S. Усилитель и ES8311 playback пока не включаются.
 - [ ] Аудиокодеки ES7210/ES8311 и полный audio pipeline.
-- [x] Добавлено BLE Wi-Fi provisioning с Security 1, одноразовым случайным PoP и сохранением Wi-Fi credentials в NVS; соединение и pairing требуют проверки на плате.
+- [x] Добавлено BLE Wi-Fi provisioning с Security 1, одноразовым случайным PoP и сохранением Wi-Fi credentials в NVS; для первого подключения использовать приложение Espressif ESP BLE Provisioning, имя устройства и код показываются на экране/UART; pairing требует проверки на плате.
 - [ ] WebSocket/Xiaozhi protocol adapter и защищённое подключение к облачному AI.
 - [x] Добавлен стартовый экран состояния на LVGL 8.3 (CI и проверка на плате ожидаются).
 - [ ] Локальная память, vision и OTA.
